@@ -1,5 +1,5 @@
-/* IO Capital PWA 64ca327ee1 */
-(typeof globalThis !== "undefined" ? globalThis : window).IOP = Object.assign((typeof globalThis !== "undefined" ? globalThis : window).IOP || {}, { BUILD: "64ca327ee1" });
+/* IO Capital PWA 9e44b979a4 */
+(typeof globalThis !== "undefined" ? globalThis : window).IOP = Object.assign((typeof globalThis !== "undefined" ? globalThis : window).IOP || {}, { BUILD: "9e44b979a4" });
 /* ---- backend/supabase/functions/_shared (bundled) ---- */
 (function (G) {
 "use strict";
@@ -2234,7 +2234,13 @@ const out = {};
     '@media (min-width:1024px){.pwa-bar.bottom{bottom:24px;left:24px;right:auto;width:min(620px,calc(100vw - 340px));margin:0}.pwa-toast{left:50%;right:auto;bottom:24px;transform:translateX(-50%);width:max-content;max-width:min(560px,calc(100vw - 48px))}}',
     '@media (display-mode:window-controls-overlay){.pwa-bar.top{top:env(titlebar-area-height,0px)}.pwa-ov{padding-top:calc(env(titlebar-area-height,0px) + 28px)}' +
       '.pwa-ov::before{content:"";position:fixed;top:0;left:0;right:0;height:env(titlebar-area-height,0px);-webkit-app-region:drag;app-region:drag}.pwa-ov .pwa-card{-webkit-app-region:no-drag;app-region:no-drag}}',
-    '.pwa-rep{width:100%;border-collapse:collapse;font-size:13.5px;margin:8px 0}.pwa-rep th,.pwa-rep td{border-bottom:1px solid rgba(201,162,74,.25);padding:6px 4px;text-align:right}.pwa-rep .bad{color:#f2a3a3}.pwa-rep .ok{color:#8fd3a5}'
+    '.pwa-rep{width:100%;border-collapse:collapse;font-size:13.5px;margin:8px 0}.pwa-rep th,.pwa-rep td{border-bottom:1px solid rgba(201,162,74,.25);padding:6px 4px;text-align:right}.pwa-rep .bad{color:#f2a3a3}.pwa-rep .ok{color:#8fd3a5}',
+    // v9.4 luxury: the lock / splash screen is the logo on deep navy with a faint gold glow; calmer card and type
+    '.pwa-ov{background:radial-gradient(560px 360px at 50% 22%,rgba(201,162,74,.13),transparent 70%),radial-gradient(120% 90% at 50% 0%,#11285A 0%,#0A1938 48%,#061028 100%)}',
+    '.pwa-card{background:rgba(13,31,67,.9);border-color:rgba(201,162,74,.26);box-shadow:inset 0 1px 0 rgba(255,255,255,.04),0 24px 60px rgba(1,5,18,.45)}',
+    '.pwa-brand img{box-shadow:0 0 0 1px rgba(227,200,134,.32),0 8px 24px rgba(201,162,74,.16)}.pwa-brand h1,.pwa-splash h1{color:#E3C886;font-weight:600;letter-spacing:.01em}',
+    '.pwa-splash{min-height:72vh}.pwa-splash img{width:128px;height:128px;border-radius:30px;box-shadow:0 0 0 1px rgba(227,200,134,.32),0 20px 64px rgba(201,162,74,.22)}',
+    '.pwa-in:focus,.pwa-btn:focus-visible,.pwa-link:focus-visible{outline:2px solid #E3C886;outline-offset:2px}'
   ].join('\n');
 
   // prices: alpha-engine by default (free, no key); Finnhub / Twelve Data with the owner's own key, kept on this phone only

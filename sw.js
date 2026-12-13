@@ -6,9 +6,9 @@
    back to the cached app only when the network fails, so the installed desktop window opens offline too): Google APIs, Supabase, alpha-engine, sign-in,
    fonts, the card renderer, and every data response. The data itself lives encrypted in IndexedDB.
    Push (Supabase mode, after the owner turned it on): the payload has counts only ({ t: "io", counts }), never names. */
-const VERSION = '9.3-64ca327ee1';
+const VERSION = '9.4-9e44b979a4';
 const CACHE = 'io-pwa-' + VERSION;
-const SHELL = ["./","./index.html","./config.js?v=64ca327ee1","./shim.js?v=64ca327ee1","./app.js?v=64ca327ee1","./manifest.webmanifest","./icons/icon-180.png","./icons/icon-192.png","./icons/icon-512.png","./icons/icon-maskable-512.png","./pages.css?v=64ca327ee1","./qshared.js?v=64ca327ee1","./q/","./q/q.js?v=64ca327ee1","./portal/","./portal/portal.js?v=64ca327ee1","./privacy.html"];
+const SHELL = ["./","./index.html","./config.js?v=9e44b979a4","./shim.js?v=9e44b979a4","./app.js?v=9e44b979a4","./manifest.webmanifest","./icons/icon-180.png","./icons/icon-192.png","./icons/icon-512.png","./icons/icon-maskable-512.png","./pages.css?v=9e44b979a4","./qshared.js?v=9e44b979a4","./q/","./q/q.js?v=9e44b979a4","./portal/","./portal/portal.js?v=9e44b979a4","./privacy.html"];
 const PAGES = ["./","./q/","./portal/","./privacy.html"]; // shell pages: './', './q/', './portal/', './privacy.html'
 const scopeUrl = (p) => new URL(p, self.registration ? self.registration.scope : self.location.href).href;
 
