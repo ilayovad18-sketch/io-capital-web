@@ -3600,7 +3600,7 @@ Object.assign(Calc, (() => {
   // encodeURIComponent over the whole text: Hebrew and emoji as UTF-8, a new line as %0A, & ? # + = / as %26 %3F %23 %2B %3D %2F.
   // \r\n becomes \n, and a broken half of an emoji (which encodeURIComponent cannot encode) becomes U+FFFD instead of an error.
   function waEncode(text) {
-    const t = String(text == null ? '' : text).replace(/\r\n?/g, '\n').replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(^|[^\uD800-\uDBFF])[\uDC00-\uDFFF]/g, (m, pre) => (pre != null ? pre : '') + '�');
+    const t = String(text == null ? '' : text).replace(/\r\n?/g, '\n').replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(^|[^\uD800-\uDBFF])[\uDC00-\uDFFF]/g, (m, pre) => (pre != null ? pre : '') + '\uFFFD');
     return encodeURIComponent(t);
   }
   // https://wa.me/<number>?text=<encoded>; null when the number is missing or not valid (never a link without a number)
