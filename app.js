@@ -3750,8 +3750,8 @@ const fmtShort = (s) => (s && s.length >= 10) ? s.slice(8, 10) + '.' + s.slice(5
 const fmtStamp = (iso) => { if (!iso) return ''; const d = new Date(iso); if (isNaN(d)) return ''; const day = isoOf(d); return (day === todayStr() ? 'היום' : fmtShort(day)) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()); };
 const ILS = new Intl.NumberFormat('he-IL', { style: 'currency', currency: 'ILS' });
 const ILS0 = new Intl.NumberFormat('he-IL', { style: 'currency', currency: 'ILS', maximumFractionDigits: 0 });
-const money = (n) => ILS.format(Calc.num(n));
-const money0 = (n) => ILS0.format(Calc.num(n));
+const money = (n) => Calc.fmtShekel(Calc.num(n), 2);
+const money0 = (n) => Calc.fmtShekel(Calc.num(n), 0);
 const numFmt = new Intl.NumberFormat('he-IL', { maximumFractionDigits: 2 });
 const numFmt4 = new Intl.NumberFormat('en-US', { maximumFractionDigits: 4 });
 const sh = (n, dec) => '<bdi dir="ltr" class="num">' + esc(Calc.fmtShekel(n, dec)) + '</bdi>';
@@ -4333,8 +4333,9 @@ const TASK_FNS = {};
 function taskChipsHtml(keys) {
   return (keys || Object.keys(Tasks.state)).filter((k) => Tasks.state[k]).map((k) => {
     const s = Tasks.state[k];
-    const txt = s.status === 'running' ? 'רץ…' : s.status === 'ok' ? (s.msg || 'הושלם') : 'נכשל';
-    return '<span class="tchip ' + s.status + '" title="' + esc(s.msg || '') + '"><i></i>' + esc(TASK_LABELS[k] || k) + ' · ' + esc(String(txt).slice(0, 48)) + '</span>' +
+    const off = s.status === 'error' && /לא מחובר|not connected|not_connected/i.test(String(s.msg || '') + ' ' + String(s.code || ''));
+    const txt = s.status === 'running' ? 'רץ…' : s.status === 'ok' ? (s.msg || 'הושלם') : off ? 'לא מחובר' : 'נכשל';
+    return '<span class="tchip ' + (off ? 'off' : s.status) + '" title="' + esc(s.msg || '') + '"><i></i>' + esc(TASK_LABELS[k] || k) + ' · ' + esc(String(txt).slice(0, 48)) + '</span>' +
       (s.status === 'error' && s.code === 'approval_required' ? '<button class="btn btn-sm" data-act="task-approve" data-task="' + esc(k) + '">אישור והמשך</button>' : '');
   }).join('');
 }
@@ -6989,11 +6990,10 @@ function waSettingsHtml() {
   return '<section class="card settings-sec" style="margin-bottom:16px"><h2>וואטסאפ</h2>' +
     '<div class="conn-strip"><div class="conn ' + (s ? 'ok' : 'warn') + '"><i></i><div><div class="c-name">WhatsApp Business</div><div class="c-st">' + esc(s ? 'מחובר · סנכרון אחרון ' + fmtStamp(s) : 'לא מחובר עדיין') + '</div>' + (n ? '<div class="c-st">' + n + ' הודעות מהסנכרון</div>' : '') + '</div></div></div>' +
     '<ul class="small" style="margin:12px 0 0;padding-inline-start:20px;display:flex;flex-direction:column;gap:4px">' +
-    '<li>צריך חשבון WhatsApp Business שמחובר דרך Meta WhatsApp Business Platform (דרך Zapier).</li>' +
-    '<li>שגרת סנכרון מתוזמנת קוראת את ההודעות 3 פעמים ביום, כמו המיילים, ממיינת אותן ושומרת אותן כאן.</li>' +
-    '<li>החיבור לקריאה בלבד: האפליקציה והשגרה אף פעם לא שולחות הודעות. טיוטות נפתחות בוואטסאפ ואתה שולח.</li>' +
-    '<li>שיוך ללקוח לפי מספר הטלפון שבכרטיס הלקוח.</li></ul>' +
-    '<p class="caption">ההנחיות לשגרה נמצאות בקובץ README (WhatsApp-sync routine contract).</p></section>';
+    '<li>שליחה ללקוחות: דרך wa.me בלבד. ההודעה נפתחת בוואטסאפ שלך עם הטקסט, ואתה לוחץ שלח. לא צריך חשבון או חיבור.</li>' +
+    '<li>קריאת הודעות נכנסות (סנכרון): עתידי, דורש WhatsApp Business Cloud API הרשמי של Meta ומספר עסקי נפרד. כבוי כרגע.</li>' +
+    '<li>האפליקציה אף פעם לא שולחת הודעות בעצמה.</li></ul>' +
+    '<p class="caption">פרטים: docs/WHATSAPP-he.md.</p></section>';
 }
 
 
@@ -10192,7 +10192,7 @@ function v7SettingsHtml() {
     '<p class="caption">מוסתרים כרגע: ' + hiddenMail().length + ' מיילים. שום מייל לא נמחק.</p></section>' +
     '<section class="card settings-sec" id="v7prices" style="margin-bottom:16px"><h2>מחירי סגירה ושווי חי</h2>' +
     '<div class="form-grid">' + fld('v7age', 'מחיר נחשב עדכני עד (ימים)', '<input class="input" id="f-v7age" type="number" min="1" max="14" step="1" value="' + esc(maxPriceAge()) + '">', { hint: 'מעבר לזה השווי חוזר לעדכון השווי הידני האחרון' }) + '</div>' +
-    '<ul class="small" style="margin:10px 0 0;padding-inline-start:20px;display:flex;flex-direction:column;gap:4px"><li>באפליקציה לטלפון: מפתח Finnhub או Twelve Data נשמר בטלפון (הגדרות האפליקציה), והמחירים מתעדכנים פעם ביום כשהיא נפתחת.' + (pr ? ' <b>מחובר כאן.</b>' : '') + '</li>' +
+    '<ul class="small" style="margin:10px 0 0;padding-inline-start:20px;display:flex;flex-direction:column;gap:4px"><li>באפליקציה המותקנת: alpha-engine כברירת מחדל (חינם, בלי מפתח), או מפתח Finnhub או Twelve Data שנשמר במכשיר. המחירים מתעדכנים כשהאפליקציה נפתחת ואז כל שעה כשהיא פתוחה.' + (pr ? ' <b>מקור מחירים מחובר כאן.</b>' : '') + '</li>' +
     '<li>ב־Claude: דרך Zapier (ניסיוני) כש"רענון אוטומטי" דולק במסך המחירים, או ששגרה מתוזמנת כותבת מחירים לרשימה prices (המבנה ב־README).</li><li>שווי חי = כמות × מחיר סגירה אחרון × שער לשקל + מזומן בתיק.</li></ul></section>' +
     waSettingsV7Html() +
     '<div class="btn-row" style="margin-bottom:16px"><button class="btn btn-gold" data-act="v7-settings-save">' + icon('check') + 'שמירת ההגדרות האלה</button></div>';

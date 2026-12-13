@@ -1,5 +1,5 @@
-/* IO Capital PWA e5197aaa92 */
-(typeof globalThis !== "undefined" ? globalThis : window).IOP = Object.assign((typeof globalThis !== "undefined" ? globalThis : window).IOP || {}, { BUILD: "e5197aaa92" });
+/* IO Capital PWA d1eac636f2 */
+(typeof globalThis !== "undefined" ? globalThis : window).IOP = Object.assign((typeof globalThis !== "undefined" ? globalThis : window).IOP || {}, { BUILD: "d1eac636f2" });
 /* ---- backend/supabase/functions/_shared (bundled) ---- */
 (function (G) {
 "use strict";
@@ -2223,6 +2223,7 @@ const out = {};
     '.pwa-bar button.gold{background:linear-gradient(135deg,#A88534 0%,#E3C77A 55%,#C9A24A 100%);color:#1A1405;border-color:transparent}',
     '.pwa-toast{position:fixed;inset-inline:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 90px);z-index:2147483600;background:#0F2347;color:#F7F5EF;border:1px solid #C9A24A;border-radius:14px;padding:12px 14px;font-family:Heebo,system-ui,sans-serif;direction:rtl;font-size:15px;text-align:center}',
     '#pwaSettings .pwa-grid{display:grid;gap:10px}#pwaSettings .btn,#pwaSettings select,#pwaSettings .input{min-height:48px}',
+    '#pwaSettings .pwa-ready{list-style:none;margin:6px 0 14px;padding:0;display:flex;flex-direction:column;gap:6px}#pwaSettings .pwa-ready li{display:flex;gap:10px;align-items:flex-start;line-height:1.5}#pwaSettings .pwa-ready i{font-style:normal;flex:none;width:20px;text-align:center;font-weight:700}#pwaSettings .pwa-ready li.ok i{color:#3FB984}#pwaSettings .pwa-ready li.todo i{color:#C9A24A}#pwaSettings .pwa-ready li.todo span{color:var(--muted)}',
     '#pwaSettings .pwa-status{display:inline-flex;align-items:center;gap:8px;font-weight:600}#pwaSettings .pwa-status i{width:10px;height:10px;border-radius:50%;background:#8a8f9e;display:inline-block}',
     '#pwaSettings .pwa-status.ok i{background:#5fbf7f}#pwaSettings .pwa-status.warn i{background:#C9A24A}',
     '.pwa-splash{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:60vh;text-align:center;gap:14px}.pwa-splash img{width:112px;height:112px;border-radius:26px;box-shadow:0 10px 40px rgba(201,162,74,.25)}',
@@ -2322,6 +2323,20 @@ const out = {};
     return h + '<p class="caption">במחשב (Windows או Mac, ב־Chrome או ב־Edge) האפליקציה נפתחת בחלון משלה, עם קיצורים בלחיצה ימנית על האייקון: לקוחות, סגירת חודש, מיילים, סיכום שבועי. לכל מכשיר כספת מוצפנת משלו: מעבירים נתונים בגיבוי JSON, או עובדים מכמה מכשירים במצב Supabase.</p>';
   }
 
+  // v9.4.2: one plain list of what works on this device now and what needs a setup step (state in, HTML out)
+  function readinessHtml(st) {
+    const g = st.google || {}, d = st.data || {}, p = st.prices || {};
+    const sb = d.mode === 'supabase' && !!d.user;
+    const row = (ok, txt) => '<li class="' + (ok ? 'ok' : 'todo') + '"><i aria-hidden="true">' + (ok ? '✓' : '○') + '</i><span>' + txt + '</span></li>';
+    return '<h3 class="step-h">מה עובד במכשיר הזה</h3><ul class="pwa-ready">' +
+      row(true, 'כספת מוצפנת, לקוחות, משימות, פגישות, דוחות, סגירת חודש, סקירות, סיכום שבועי וגיבוי JSON: עובדים בלי שום הגדרה.') +
+      row(true, 'וואטסאפ ללקוחות דרך wa.me: עובד בלי חשבון. ההודעה נפתחת בוואטסאפ שלך ואתה שולח.') +
+      row(!!p.ready, p.ready ? 'מחירי מניות ושווי תיקים: מתעדכנים מ־alpha-engine בפתיחה ואז כל שעה כשהאפליקציה פתוחה.' : 'מחירי מניות: לבחור מקור למטה, ב"מחירים" (alpha-engine חינם).') +
+      row(!!g.connected, g.connected ? 'Gmail ויומן Google: מחוברים.' : 'Gmail ויומן Google: צריך Client ID של Google פעם אחת (הוראות ב־SETUP-he.md, סעיף 2), ואז "התחבר לגוגל".') +
+      row(sb, sb ? 'Supabase: מחובר. סנכרון בין מכשירים, גיבוי יומי בשרת וקליטת נתונים משגרות Claude.' : 'סנכרון בין טלפון למחשב, גיבוי יומי בשרת וכתיבה משגרות Claude: צריך פרויקט Supabase חינמי (SETUP-he.md, מסלול ב). בלי זה כל מכשיר שומר לעצמו.') +
+      '</ul>';
+  }
+
   // the settings section (pure: state in, HTML out); buttons carry data-pwa, read by the shim's click handler
   function settingsHtmlFor(s) {
     const st = s || {};
@@ -2331,7 +2346,7 @@ const out = {};
     const idle = IDLE_CHOICES.indexOf(+st.idleMin) >= 0 ? +st.idleMin : IDLE_DEFAULT;
     const ins = st.install || {};
     return '<section class="card settings-sec" id="pwaSettings" style="margin-bottom:16px" aria-labelledby="pwaSetH">' +
-      '<div class="card-head"><div><h2 id="pwaSetH">אפליקציה בטלפון</h2><p class="muted small">הנתונים נשמרים מוצפנים במכשיר הזה בלבד. Gmail ויומן Google מחוברים ישירות מהטלפון שלך, בלי Claude.</p></div></div>' +
+      '<div class="card-head"><div><h2 id="pwaSetH">אפליקציה בטלפון</h2><p class="muted small">הנתונים נשמרים מוצפנים במכשיר הזה בלבד. Gmail ויומן Google מחוברים ישירות מהטלפון שלך, בלי Claude.</p></div></div>' + readinessHtml(st) +
       '<h3 class="step-h">חיבור לגוגל (Gmail ויומן)</h3><p>' + status + '</p>' +
       '<div class="field"><label for="pwaClientId">מזהה לקוח OAuth של Google (Client ID)</label><input class="input" id="pwaClientId" dir="ltr" autocomplete="off" spellcheck="false" placeholder="1234-abc.apps.googleusercontent.com" value="' + esc(st.clientId || '') + '"></div>' +
       '<div class="btn-row" style="margin-top:8px"><button type="button" class="btn" data-pwa="save-client">שמירת המזהה</button>' +

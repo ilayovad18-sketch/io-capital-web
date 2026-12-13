@@ -1510,6 +1510,10 @@ h3{font-weight:600}
 @keyframes v94in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){#main > *{animation:none!important}.k8[data-nav]:hover,.ctile:hover{transform:none}.card,.k8,.btn,.nav-item,.tab,.row-card{transition:none}}
 @media print{body{background:#fff}.k8,.card{box-shadow:none}}
+/* v9.4.2: icons without their own size rule (for example inside a heading or an empty chart) stay icon-sized. :where() keeps specificity at 0, so every existing rule still wins. */
+:where(svg[aria-hidden="true"][viewBox="0 0 24 24"]){width:1.15em;height:1.15em;flex:none;vertical-align:-.18em}
+:where(h2,h3) > svg[aria-hidden="true"]{margin-inline-end:8px;color:var(--gold)}
+.tchip.off{color:var(--muted)}
 </style>
 </head>
 <body>
@@ -1545,7 +1549,7 @@ h3{font-weight:600}
 <div class="tip" id="tip" hidden></div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <div class="offscreen" id="offscreen" aria-hidden="true"></div>
-<script src="config.js?v=e5197aaa92"></script>
-<script src="shim.js?v=e5197aaa92"></script>
+<script src="config.js?v=d1eac636f2"></script>
+<script src="shim.js?v=d1eac636f2"></script>
 </body>
 </html>
