@@ -1,5 +1,5 @@
-/* IO Capital PWA d1eac636f2 */
-(typeof globalThis !== "undefined" ? globalThis : window).IOP = Object.assign((typeof globalThis !== "undefined" ? globalThis : window).IOP || {}, { BUILD: "d1eac636f2" });
+/* IO Capital PWA cfe48df729 */
+(typeof globalThis !== "undefined" ? globalThis : window).IOP = Object.assign((typeof globalThis !== "undefined" ? globalThis : window).IOP || {}, { BUILD: "cfe48df729" });
 /* ---- backend/supabase/functions/_shared (bundled) ---- */
 (function (G) {
 "use strict";
@@ -397,7 +397,37 @@ function quoteFrom(snap, symbol) {
   return { symbol: sym, close: m.price, prevClose: prevCloseOf(m.price, m.chg), date: zoned(snap.at, 'Asia/Jerusalem').day, currency: m.cur, source: 'alphaengine' };
 }
 
-return { ALPHA_URL, CHG_IS_PERCENT, SESSIONS, marketState, runPlan, parseAlpha, prevCloseOf, priceDocs, snapshotDoc, quoteFrom };
+// v9.5 · per-client end-of-day snapshots on the server, so month-end values exist even when no device was open.
+// Same rule as the app's takeSnapshots: active clients only ("לקוח פעיל", no demo), every holding priced by this feed,
+// every currency with a rate (ILS as is, ILA / 100, USD × usdils), otherwise no snapshot for that client (never partial).
+// value = Σ quantity × close in ₪ + max(0, cash), rounded to agorot like Calc.makeSnapshot. invested stays null (the app
+// works it out from flows). -> [{ id: snap-<clientId>-<day>, ... }]
+const r2 = (n) => Math.round(n * 100) / 100;
+function clientSnapshots(snap, clients, holdings, nowIso) {
+  const day = zoned(snap.at, 'Asia/Jerusalem').day;
+  const book = new Map(snap.market.map((m) => [m.sym, m]));
+  const unit = (m) => (m.cur === 'ILS' || m.cur === 'NIS' ? m.price : m.cur === 'ILA' || m.cur === 'ILX' ? m.price / 100 : m.cur === 'USD' && snap.usdils > 0 ? m.price * snap.usdils : null);
+  const out = [];
+  (clients || []).forEach((c) => {
+    if (!c || !c.id || c.demo || c.status !== 'לקוח פעיל') return;
+    const hs = (holdings || []).filter((h) => h && h.clientId === c.id && +h.quantity !== 0 && str(h.symbol));
+    if (!hs.length) return;
+    let total = 0;
+    for (const h of hs) {
+      const m = book.get(str(h.symbol).toUpperCase());
+      const u = m ? unit(m) : null;
+      if (u == null || !isFinite(+h.quantity)) return;
+      total += +h.quantity * u;
+    }
+    const cash = r2(Math.max(0, +c.cash || 0)), value = r2(total + cash);
+    if (!(value > 0)) return;
+    out.push({ id: 'snap-' + String(c.id).replace(/[^\w-]/g, '_') + '-' + day, clientId: String(c.id), date: day, value, invested: null, cash, holdingsValue: r2(total),
+      pricesAt: new Date(snap.at).toISOString(), source: 'routine', by: 'server', createdAt: nowIso });
+  });
+  return out;
+}
+
+return { ALPHA_URL, CHG_IS_PERCENT, SESSIONS, marketState, runPlan, parseAlpha, prevCloseOf, priceDocs, snapshotDoc, quoteFrom, clientSnapshots };
 };
 __defs["migrate_core"] = function () {
 // IO Capital backend · the app's "גיבוי מלא (JSON)" <-> database rows, and the comparison report.
@@ -1557,7 +1587,9 @@ const out = {};
       return j;
     }
 
-    return { url: base, auth, db, request, flush, outbox, compare, importLists, remoteLists, savePushSubscription, removePushSubscription, portal, fnUrl, callFunction,
+    // the routines' recent writes through the ingest function (owner only; names, kinds and counts, never a token)
+    const recentRuns = (n) => request('POST', '/rest/v1/rpc/ingest_recent_runs', { p_limit: Math.max(1, Math.min(100, +n || 30)) });
+    return { url: base, auth, db, request, flush, outbox, compare, importLists, remoteLists, savePushSubscription, removePushSubscription, portal, fnUrl, callFunction, recentRuns,
       get online() { return online; }, get lastError() { return lastError; }, onStatus(f) { listeners.add(f); return () => listeners.delete(f); } };
   }
   /* ---------- WhatsApp Business through the backend (IOP.whatsapp, used by the app's "שלח עכשיו") ----------
@@ -2324,6 +2356,18 @@ const out = {};
   }
 
   // v9.4.2: one plain list of what works on this device now and what needs a setup step (state in, HTML out)
+  // the Claude routines' last writes (from ingest_recent_runs): one line per kind, newest first
+  const RUN_KIND = { mail: 'מיילים', tasks: 'משימות', meetings: 'פגישות', prospects: 'לידים', settings: 'זמני סנכרון', state: 'קריאת מצב', prices: 'מחירים',
+    ledger_candidate: 'הכנסות והוצאות', summary: 'סיכומים', meeting_prep: 'הכנה לפגישה', exception: 'חריגים', report_draft: 'טיוטות דוחות' };
+  function runsRow(runs, row) {
+    if (runs === null || runs === undefined) return '';
+    if (!Array.isArray(runs) || !runs.length) return row(false, 'שגרות Claude: עוד לא כתבו לכאן. ההקמה ב־AUTOMATION-he.md (פרויקט Supabase, טוקן קליטה וסביבת ענן לשגרות).');
+    const seen = {}, parts = [];
+    runs.forEach((r) => { const k = String(r && r.kind || ''); if (!k || seen[k] || k === 'state') return; seen[k] = 1; parts.push(esc(RUN_KIND[k] || k) + ' <bdi>' + esc(stamp(r.at)) + '</bdi>'); });
+    const newest = runs[0] && runs[0].at ? new Date(runs[0].at).getTime() : 0;
+    const fresh = newest && Date.now() - newest < 36 * 3600000;
+    return row(!!fresh, 'שגרות Claude כותבות לכאן. אחרונות: ' + (parts.slice(0, 6).join(' · ') || 'קריאת מצב בלבד') + (fresh ? '' : '. לא היתה כתיבה ב־36 השעות האחרונות, כדאי לבדוק את השגרות.'));
+  }
   function readinessHtml(st) {
     const g = st.google || {}, d = st.data || {}, p = st.prices || {};
     const sb = d.mode === 'supabase' && !!d.user;
@@ -2333,7 +2377,8 @@ const out = {};
       row(true, 'וואטסאפ ללקוחות דרך wa.me: עובד בלי חשבון. ההודעה נפתחת בוואטסאפ שלך ואתה שולח.') +
       row(!!p.ready, p.ready ? 'מחירי מניות ושווי תיקים: מתעדכנים מ־alpha-engine בפתיחה ואז כל שעה כשהאפליקציה פתוחה.' : 'מחירי מניות: לבחור מקור למטה, ב"מחירים" (alpha-engine חינם).') +
       row(!!g.connected, g.connected ? 'Gmail ויומן Google: מחוברים.' : 'Gmail ויומן Google: צריך Client ID של Google פעם אחת (הוראות ב־SETUP-he.md, סעיף 2), ואז "התחבר לגוגל".') +
-      row(sb, sb ? 'Supabase: מחובר. סנכרון בין מכשירים, גיבוי יומי בשרת וקליטת נתונים משגרות Claude.' : 'סנכרון בין טלפון למחשב, גיבוי יומי בשרת וכתיבה משגרות Claude: צריך פרויקט Supabase חינמי (SETUP-he.md, מסלול ב). בלי זה כל מכשיר שומר לעצמו.') +
+      row(sb, sb ? 'Supabase: מחובר. סנכרון בין מכשירים, גיבוי יומי בשרת ומחירים מתעדכנים בשרת גם כשהטלפון סגור.' : 'סנכרון בין טלפון למחשב, גיבוי יומי בשרת, מחירים כשהטלפון סגור וכתיבה משגרות Claude: צריך פרויקט Supabase חינמי (SETUP-he.md, מסלול ב). בלי זה כל מכשיר שומר לעצמו.') +
+      (sb ? runsRow(d.runs, row) : '') +
       '</ul>';
   }
 
@@ -2633,15 +2678,23 @@ const out = {};
   let persisted = null, passOpen = false, syncMsg = '', pricesMsg = '', pricesBusy = false;
   const dataUi = { editing: false, codeSent: false, msg: '', report: '', needsReload: false, local: null, outbox: 0 };
   let pkSupported = false, pkMsg = '';
+  const runsUi = { rows: null, at: 0, busy: false };
+  function loadRuns() {
+    if (!sb || !sb.auth.user || typeof sb.recentRuns !== 'function' || runsUi.busy || Date.now() - runsUi.at < 300000) return;
+    runsUi.busy = true;
+    sb.recentRuns(30).then((rows) => { runsUi.rows = Array.isArray(rows) ? rows : []; }, () => { runsUi.rows = runsUi.rows || null; })
+      .then(() => { runsUi.busy = false; runsUi.at = Date.now(); rerenderSettings(); });
+  }
   IOP.settingsState = () => {
     const A = app(), c = cfg();
+    loadRuns();
     return { clientId: c.clientId, idleMin: c.idleMin, share: c.share, google: { connected: auth.hasToken(), linked: auth.linked(), until: auth.expiresAt() }, mailLastSync: A && A.S ? A.S.settings.mailLastSync : '',
       syncing: mailSync.running, syncMsg, passOpen, iter: vault.ITER, persisted, build: BUILD, install: installState(),
       mailLastScan: A && A.S ? A.S.settings.mailLastScan : null,
       prices: { provider: prices.provider, keySet: !!IOP.PricesLib.cleanKey(c.priceKey), ready: prices.ready(), label: prices.label(), lastRun: A && A.S ? A.S.settings.pricesLastRun : '', busy: pricesBusy, msg: pricesMsg },
       notify: notifyState(),
       data: { mode: cfg().dataMode, editing: dataUi.editing, url: cfg().sbUrl, key: cfg().sbKey, email: cfg().sbEmail, user: sb && sb.auth.user, codeSent: dataUi.codeSent, online: sb ? sb.online : true,
-        outbox: dataUi.outbox, msg: dataUi.msg, report: dataUi.report, needsReload: dataUi.needsReload, push: !!cfg().push, pushSupported: !!(G.navigator && G.navigator.serviceWorker && G.PushManager) },
+        outbox: dataUi.outbox, msg: dataUi.msg, report: dataUi.report, needsReload: dataUi.needsReload, runs: runsUi.rows, push: !!cfg().push, pushSupported: !!(G.navigator && G.navigator.serviceWorker && G.PushManager) },
       passkey: { supported: pkSupported, enrolled: pkEnrolled, msg: pkMsg } };
   };
   IOP.settingsHtml = () => UI.settingsHtmlFor(IOP.settingsState());
