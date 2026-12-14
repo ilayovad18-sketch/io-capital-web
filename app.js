@@ -3725,8 +3725,52 @@ Object.assign(Calc, (() => {
     return out.sort((a, b) => String(b.at).localeCompare(String(a.at)));
   }
 
+  /* ----- v9.6: the "today" screen shows only business and client items ----- */
+  // words that mark an item as not business (school, English lessons, personal errands); the owner can edit both lists in settings
+  const BIZ_PERSONAL_WORDS = ['בית ספר', 'בית הספר', 'ביה"ס', 'ביה״ס', 'אנגלית', 'english', 'שיעורי בית', 'שיעור פרטי', 'לימודים', 'מבחן', 'בוחן', 'מטלה', 'מטלות',
+    'פסיכומטרי', 'מכינה', 'אוניברסיטה', 'מכללה', 'סמסטר', 'קורס', 'הרצאה', 'תרגול', 'אימון', 'כושר', 'חדר כושר', 'רופא', 'רופאה', 'יום הולדת', 'חתונה', 'טיול'];
+  const BIZ_WORDS = ['io capital', 'לקוח', 'לקוחה', 'לקוחות', 'תיק', 'תיקים', 'השקעות', 'השקעה', 'ייעוץ', 'דמי ניהול', 'דוח', 'דוחות', 'מע"מ', 'מע״מ', 'חשבונית',
+    'רואה חשבון', 'רו"ח', 'פגישת היכרות', 'שיחת היכרות', 'פגישת ליווי', 'הפקדה', 'הצעה', 'איזון', 'לידים', 'שאלון'];
+  const bizNorm = (v) => String(v == null ? '' : v).toLowerCase().replace(/[׳']/g, "'").replace(/[״"]/g, '"').replace(/\s+/g, ' ').trim();
+  const bizEsc = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  // whole word, with up to two Hebrew prefix letters (ו ה ב ל מ ש כ) allowed before it: "לבית הספר" hits "בית הספר", "תיקון" does not hit "תיק"
+  function bizWordHit(text, words) {
+    const t = bizNorm(text); if (!t) return '';
+    for (const w0 of words || []) {
+      const w = bizNorm(w0); if (!w) continue;
+      const re = new RegExp('(^|[^\\p{L}\\p{N}])(?:[והבלמשכ]{0,2})' + bizEsc(w) + '(?=$|[^\\p{L}\\p{N}])', 'u');
+      if (re.test(t)) return w0;
+    }
+    return '';
+  }
+  const bizWords = (v, def) => (Array.isArray(v) ? v : def).map((x) => String(x || '').trim()).filter(Boolean).slice(0, 80);
+  // the key an owner's choice is kept under: the same title keeps the same choice (a weekly lesson stays hidden every week)
+  function bizRuleKey(item) { return (item && item.kind === 'task' ? 't:' : 'e:') + bizNorm(item && item.title).slice(0, 120); }
+  // item: { kind: 'event' | 'task', source: 'app' | 'google', title, notes, clientId, calName }
+  // cfg: settings.bizFilter = { on, personal: [words] | null, biz: [words] | null, rules: { key: 'biz' | 'personal' } }, plus clientNames
+  // -> { biz: bool, why }  (why is a short Hebrew reason for the owner)
+  function bizClassify(item, cfg, clientNames) {
+    const c = cfg || {}, it = item || {};
+    if (c.on === false) return { biz: true, why: 'הסינון כבוי' };
+    const rule = (c.rules || {})[bizRuleKey(it)];
+    if (rule === 'biz') return { biz: true, why: 'סימנת כשל העסק' };
+    if (rule === 'personal') return { biz: false, why: 'סימנת כלא של העסק' };
+    if (it.clientId) return { biz: true, why: 'משויך ללקוח' };
+    const text = [it.title, it.notes].filter(Boolean).join(' ');
+    const pw = bizWordHit(text, bizWords(c.personal, BIZ_PERSONAL_WORDS));
+    if (pw) return { biz: false, why: 'מילה אישית: ' + pw };
+    const names = (clientNames || []).map((n) => String(n || '').trim()).filter((n) => n.length >= 2);
+    const cn = bizWordHit(text, names);
+    if (cn) return { biz: true, why: 'שם לקוח: ' + cn };
+    const bw = bizWordHit(text, bizWords(c.biz, BIZ_WORDS));
+    if (bw) return { biz: true, why: 'מילה עסקית: ' + bw };
+    if (it.source === 'app') return { biz: true, why: it.kind === 'task' ? 'משימה באפליקציה' : 'פגישה באפליקציה' };
+    return { biz: false, why: 'יומן Google בלי לקוח או מילה עסקית' };
+  }
+
   return { waPhoneCheck, toWaPhone, waPhoneShow, waEncode, waMeLink, WA_URL_SOFT_MAX, waIls, waPct, WA_FIELD_KINDS, waFieldValue, waFill, waMissingIn, WA_MISS_RE,
-    WA_ME_TYPES, WA_ME_TEMPLATES, waMeType, waTemplateFor, waTemplateCheck, waLogEntry, waSentHistory };
+    WA_ME_TYPES, WA_ME_TEMPLATES, waMeType, waTemplateFor, waTemplateCheck, waLogEntry, waSentHistory,
+    BIZ_PERSONAL_WORDS, BIZ_WORDS, bizNorm, bizWordHit, bizRuleKey, bizClassify };
 })());
 // CALC-END
 
@@ -4210,7 +4254,20 @@ const reportDue = (c) => isActive(c) && aumOf(c) > 0 && String(c.lastReportAt ||
 /* tasks + WhatsApp */
 const openTasks = () => S.tasks.filter((t) => t.status !== 'done');
 const tasksOf = (cid) => S.tasks.filter((t) => t.clientId === cid);
-const tasksDueNow = () => Calc.tasksDueNow(S.tasks, todayStr());
+/* v9.6: the today screen (dashboard) shows only business and client items. Nothing is deleted or changed: a hidden item only
+   stays out of the today screen; the calendar and the tasks page still show everything, and one tap shows the hidden ones. */
+const BizToday = { depth: 0, hidden: new Map(), shown: new Map(), showAll: false };
+const bizCfg = () => (S.settings && S.settings.bizFilter && typeof S.settings.bizFilter === 'object' ? S.settings.bizFilter : {});
+const bizOn = () => bizCfg().on !== false;
+// client names and their first names ("דנה כהן" also matches "קפה עם דנה")
+const bizClientNames = () => { const out = []; S.clients.forEach((c) => { const n = String(c.name || '').trim(); if (!n) return; out.push(n); const f = n.split(/\s+/)[0]; if (f && f !== n && f.length >= 2) out.push(f); }); return out; };
+function bizKeep(item, rec) {
+  if (!bizOn()) return true;
+  const r = Calc.bizClassify(item, bizCfg(), bizClientNames()), key = Calc.bizRuleKey(item);
+  if (BizToday.depth > 0 && rec) (r.biz ? BizToday.shown : BizToday.hidden).set(key, Object.assign({ key, why: r.why, linked: !!item.clientId }, rec));
+  return r.biz || BizToday.showAll;
+}
+const tasksDueNow = () => Calc.tasksDueNow(S.tasks, todayStr()).filter((t) => bizKeep({ kind: 'task', source: 'app', title: t.title, notes: t.notes, clientId: t.clientId && clientById(t.clientId) ? t.clientId : '' }, { kind: 'task', title: t.title, id: t.id, when: t.due || '' }));
 // client of a WhatsApp doc: its clientId if that client exists, else matched by the other side's phone
 const waClientId = (m) => { if (!m) return null; if (m.clientId && clientById(m.clientId)) return m.clientId; return Calc.matchPhoneClient(m.direction === 'out' ? m.to : m.from, S.clients); };
 const waOf = (cid) => S.whatsapp.filter((m) => waClientId(m) === cid);
@@ -5291,7 +5348,10 @@ function allEvents(from, to) {
     const d = e.start.slice(0, 10); if (d < from || d > to || linked.has(e.id)) return;
     out.push({ key: 'g:' + e.id, kind: 'google', id: e.id, start: e.start, end: e.end, allDay: e.allDay, title: e.summary, clientId: Calc.matchEventClient(e, S.clients) || '', location: e.location, link: e.link, meet: e.meet, calName: e.calName || '', calColor: Calc.safeColor(e.calColor) });
   });
-  return out.sort((a, b) => a.start.localeCompare(b.start));
+  out.sort((a, b) => a.start.localeCompare(b.start));
+  // v9.6: only while the today screen renders (the calendar and free-slot search always see every event)
+  if (BizToday.depth > 0) return out.filter((e) => bizKeep({ kind: 'event', source: e.kind === 'google' ? 'google' : 'app', title: e.title, clientId: e.clientId, calName: e.calName || '' }, { kind: 'event', title: e.title, id: e.key, when: e.start, cal: e.kind === 'google' ? (e.calName || 'יומן Google') : 'פגישה באפליקציה' }));
+  return out;
 }
 function busyBlocks() {
   const t = todayStr();
@@ -12505,5 +12565,104 @@ Object.assign(actions, {
   'v8-wa-export': (el, e) => { if (!waCloudOn()) { toast('חיבור WhatsApp Cloud API כבוי בהגדרות.'); return; } if (exportV8) exportV8(el, e); }
 });
 Object.assign(window.ioApp, { v93: { waMeDialog, waSendFor93, waFields93, waRecord93, waHist93, waSettings93Save, waTplReset93, waCloudOn, MessagingProvider } });
+
+/* ================= v9.6: the today screen shows only the business and its clients ================= */
+// Classification is Calc.bizClassify (pure, tested in calc.test.js); BizToday / bizKeep live in core.js.
+// Nothing here deletes or changes a task, a meeting or a Google event: a hidden item only stays out of the today screen.
+// The calendar, the tasks page and the free-slot search still see everything.
+const viewDashboardV93 = VIEWS.dashboard;
+function viewDashboard96() {
+  BizToday.hidden = new Map(); BizToday.shown = new Map(); BizToday.depth++;
+  let h;
+  try { h = viewDashboardV93(); } finally { BizToday.depth--; }
+  const bar = bizBarHtml();
+  if (!bar) return h;
+  const i = h.indexOf('</section>');
+  return i >= 0 ? h.slice(0, i + 10) + bar + h.slice(i + 10) : bar + h;
+}
+function bizBarHtml() {
+  if (!bizOn()) return '';
+  const n = BizToday.hidden.size;
+  const txt = BizToday.showAll
+    ? 'מוצג הכול, כולל ' + n + ' פריטים שאינם של העסק'
+    : 'מסך היום מציג רק את העסק והלקוחות' + (n ? ' · הוסתרו ' + n + ' פריטים אחרים (לא נמחקו)' : '');
+  return '<div class="biz-bar" role="status"><span class="small muted">' + icon('shield') + esc(txt) + '</span><span class="btn-row">' +
+    (n ? '<button class="btn btn-sm btn-ghost" data-act="biz-toggle">' + (BizToday.showAll ? 'הסתרה' : 'הצגה') + '</button>' : '') +
+    '<button class="btn btn-sm btn-ghost" data-act="biz-review">מה מוצג?</button></span></div>';
+}
+const bizWhen = (r) => { const w = String(r.when || ''); return w.length > 10 ? w.slice(11, 16) : w ? fmtDate(w) : ''; };
+function bizReviewDialog() {
+  const hid = Array.from(BizToday.hidden.values()), shown = Array.from(BizToday.shown.values()).filter((r) => !r.linked);
+  const row = (r, act, label) => '<li><span style="flex:1;display:flex;flex-direction:column"><b>' + esc(r.title || '(בלי כותרת)') + '</b><span class="small muted">' +
+    esc([r.kind === 'task' ? 'משימה' : (r.cal || 'אירוע'), bizWhen(r), r.why].filter(Boolean).join(' · ')) + '</span></span>' +
+    '<button class="btn btn-sm" data-close data-act="' + act + '" data-k="' + esc(r.key) + '">' + label + '</button></li>';
+  const body = '<p class="small muted" style="margin-bottom:10px">ההחלטה נשמרת לפי הכותרת, כך שאירוע שחוזר כל שבוע יקבל אותה החלטה כל פעם. שום דבר לא נמחק: הכול נשאר ביומן ובמסך המשימות.</p>' +
+    '<h3 class="step-h">הוסתרו ממסך היום (' + hid.length + ')</h3>' +
+    (hid.length ? '<ul class="check-list">' + hid.map((r) => row(r, 'biz-rule-biz', 'של העסק')).join('') + '</ul>' : '<p class="empty-sm">לא הוסתר כלום היום.</p>') +
+    '<h3 class="step-h">מוצגים בלי שיוך ללקוח (' + shown.length + ')</h3>' +
+    (shown.length ? '<ul class="check-list">' + shown.map((r) => row(r, 'biz-rule-personal', 'לא של העסק')).join('') + '</ul>' : '<p class="empty-sm">כל מה שמוצג משויך ללקוח.</p>') +
+    '<div class="btn-row" style="margin-top:12px"><button class="btn btn-ghost" data-close data-act="biz-settings">הגדרות הסינון</button></div>';
+  openModal({ title: 'מה מוצג במסך היום', body, hideSubmit: true, cancelLabel: 'סגירה', large: true });
+}
+function bizSetRule(key, val) {
+  if (!key) return;
+  const c = Object.assign({}, bizCfg()), rules = Object.assign({}, c.rules || {});
+  if (val) rules[key] = val; else delete rules[key];
+  c.rules = rules; if (c.on === undefined) c.on = true;
+  S.settings = Object.assign({}, S.settings, { bizFilter: c });
+  Storage.putSettings();
+  toast(val === 'biz' ? 'יוצג במסך היום' : val === 'personal' ? 'הוסתר ממסך היום (לא נמחק)' : 'ההחלטה הוסרה');
+  render();
+}
+
+/* ---- settings ---- */
+const bizList = (v, def) => (Array.isArray(v) ? v : def).join(', ');
+function bizSettingsHtml() {
+  const c = bizCfg(), rules = Object.entries(c.rules || {});
+  return '<section class="card settings-sec" id="v96biz" style="margin-bottom:16px"><h2>מסך היום: רק העסק והלקוחות</h2>' +
+    '<p class="small muted" style="margin-bottom:10px">במסך הבית מוצגות רק משימות ופגישות של העסק: כל מה שמשויך ללקוח, פגישות שנקבעו באפליקציה, ומשימות ואירועים עם מילה עסקית או שם של לקוח. אירוע מיומן Google בלי לקוח ובלי מילה עסקית, ומשימה עם מילה אישית (כמו בית ספר או אנגלית), לא מוצגים שם. שום דבר לא נמחק: היומן ומסך המשימות מציגים הכול.</p>' +
+    '<div class="form-grid"><div class="field full"><label class="switch"><input type="checkbox" id="f-v96on"' + (c.on === false ? '' : ' checked') + '>סינון עסקי במסך היום</label></div>' +
+    fld('v96pers', 'מילים שמסמנות "לא של העסק" (מופרדות בפסיק)', '<textarea class="input" id="f-v96pers" rows="3">' + esc(bizList(c.personal, Calc.BIZ_PERSONAL_WORDS)) + '</textarea>', { full: true }) +
+    fld('v96biz', 'מילים שמסמנות "של העסק" (מופרדות בפסיק)', '<textarea class="input" id="f-v96biz" rows="3">' + esc(bizList(c.biz, Calc.BIZ_WORDS)) + '</textarea>', { full: true, hint: 'שמות הלקוחות נבדקים תמיד, גם בלי להוסיף אותם כאן' }) + '</div>' +
+    '<h3 class="step-h">החלטות שלך לפי כותרת (' + rules.length + ')</h3>' +
+    (rules.length ? '<ul class="check-list">' + rules.map(([k, v]) => '<li><span style="flex:1"><b>' + esc(k.slice(2)) + '</b> <span class="small muted">· ' + (k[0] === 't' ? 'משימה' : 'אירוע') + ' · ' + (v === 'biz' ? 'מוצג תמיד' : 'מוסתר תמיד') + '</span></span><button class="btn btn-sm btn-ghost" data-act="biz-rule-clear" data-k="' + esc(k) + '">הסרה</button></li>').join('') + '</ul>' : '<p class="empty-sm">עוד אין. אפשר לקבוע בלחיצה על "מה מוצג?" במסך הבית.</p>') +
+    '<div class="btn-row" style="margin-top:12px"><button class="btn" data-act="biz-settings-save">' + icon('check') + 'שמירת הסינון</button><button class="btn btn-ghost" data-act="biz-words-reset">החזרת המילים המקוריות</button></div></section>';
+}
+const splitWords = (v) => String(v || '').split(/[,\n،]+/).map((x) => x.trim()).filter(Boolean).slice(0, 80);
+function bizSettingsSave() {
+  const on = $('#f-v96on'), p = $('#f-v96pers'), b = $('#f-v96biz');
+  const c = Object.assign({}, bizCfg());
+  if (on) c.on = !!on.checked;
+  if (p) c.personal = splitWords(p.value);
+  if (b) c.biz = splitWords(b.value);
+  S.settings = Object.assign({}, S.settings, { bizFilter: c });
+  Storage.putSettings(); toast('נשמר'); render();
+}
+async function bizWordsReset() {
+  if (!(await confirmDialog('להחזיר את רשימות המילים המקוריות? ההחלטות שלך לפי כותרת נשארות.', 'החזרה', false))) return;
+  const c = Object.assign({}, bizCfg()); delete c.personal; delete c.biz;
+  S.settings = Object.assign({}, S.settings, { bizFilter: c });
+  Storage.putSettings(); toast('המילים המקוריות חזרו'); render();
+}
+const viewSettings93b = VIEWS.settings;
+function viewSettings96() {
+  const h = viewSettings93b(), add = bizSettingsHtml();
+  const i = h.indexOf('<section class="card settings-sec"');
+  return i >= 0 ? h.slice(0, i) + add + h.slice(i) : h + add;
+}
+
+Object.assign(VIEWS, { dashboard: viewDashboard96, settings: viewSettings96 });
+if (PortalMode.on) Object.keys(VIEWS).forEach((k) => { VIEWS[k] = viewPortalMode; });
+Object.assign(actions, {
+  'biz-toggle': () => { BizToday.showAll = !BizToday.showAll; render(); },
+  'biz-review': () => bizReviewDialog(),
+  'biz-rule-biz': (el) => bizSetRule(el.dataset.k, 'biz'),
+  'biz-rule-personal': (el) => bizSetRule(el.dataset.k, 'personal'),
+  'biz-rule-clear': (el) => bizSetRule(el.dataset.k, ''),
+  'biz-settings': () => { nav('settings'); setTimeout(() => { const s = $('#v96biz'); if (s && s.scrollIntoView) s.scrollIntoView({ block: 'start' }); }, 50); },
+  'biz-settings-save': () => bizSettingsSave(),
+  'biz-words-reset': () => bizWordsReset()
+});
+Object.assign(window.ioApp, { v96: { BizToday, bizKeep, bizReviewDialog, bizSetRule, bizSettingsSave } });
 
 }

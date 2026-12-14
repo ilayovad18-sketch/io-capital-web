@@ -79,10 +79,12 @@ const jerusalemDay = (ms) => zoned(ms, 'Asia/Jerusalem').day;
 function json(status, body, extra) {
   return new Response(JSON.stringify(body), { status, headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }, extra || {}) });
 }
+// the app's own public address, used when ALLOWED_ORIGINS is not set (an address, not a secret)
+const DEFAULT_ORIGINS = 'https://ilayovad18-sketch.github.io';
 // CORS for the browser-facing functions: only origins listed in ALLOWED_ORIGINS (comma separated) are echoed back
 function corsHeaders(req, env) {
   const origin = req.headers.get('origin') || '';
-  const allowed = str(env('ALLOWED_ORIGINS')).split(',').map((s) => s.trim().replace(/\/+$/, '')).filter(Boolean);
+  const allowed = (str(env('ALLOWED_ORIGINS')) || DEFAULT_ORIGINS).split(',').map((s) => s.trim().replace(/\/+$/, '')).filter(Boolean);
   if (!origin || allowed.indexOf(origin) < 0) return {};
   return { 'Access-Control-Allow-Origin': origin, 'Vary': 'Origin', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info', 'Access-Control-Max-Age': '600' };
 }
@@ -110,7 +112,7 @@ function fail(e, cors) {
   return json(status, { ok: false, error: status === 500 ? 'internal error' : str(e && e.message) || 'error' }, cors);
 }
 
-return { enc, dec, str, isObj, isDay, isIso, ID_RE, isId, toB64, fromB64, toB64u, fromB64u, toHex, concat, randomBytes, sha256, sha256Hex, hmacSha256, safeEqual, canonical, clone, zoned, jerusalemDay, json, corsHeaders, readText, readJson, bearer, callerKey, fail };
+return { enc, dec, str, isObj, isDay, isIso, ID_RE, isId, toB64, fromB64, toB64u, fromB64u, toHex, concat, randomBytes, sha256, sha256Hex, hmacSha256, safeEqual, canonical, clone, zoned, jerusalemDay, json, DEFAULT_ORIGINS, corsHeaders, readText, readJson, bearer, callerKey, fail };
 };
 __defs["whatsapp_core"] = function () {
 // IO Capital backend · WhatsApp Cloud API (Meta's official WhatsApp Business Platform), pure parts:
