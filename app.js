@@ -4342,7 +4342,7 @@ function taskChipsHtml(keys) {
 function renderTaskChips() {
   if (Lock.locked) return;
   const el = $('#taskChips'); if (el) el.innerHTML = taskChipsHtml();
-  $$('[data-live-chips]').forEach((x) => { x.innerHTML = taskChipsHtml(); });
+  $$('[data-live-chips]').forEach((x) => { const k = String(x.getAttribute('data-live-chips') || '').split(',').map((v) => v.trim()).filter(Boolean); x.innerHTML = taskChipsHtml(k.length ? k : undefined); });
 }
 
 /* ---------- UI primitives ---------- */
@@ -6016,7 +6016,7 @@ function pageHead(title, lead, actions, eyebrow) {
 }
 const yearSelect = (id, sel) => '<label class="sr-only" for="' + id + '">שנה</label><select class="select inline-select" id="' + id + '" data-on="' + id + '">' + yearsAvailable().map((y) => '<option' + (y === sel ? ' selected' : '') + '>' + y + '</option>').join('') + '</select>';
 function emptyState(title, text, actions) { return '<div class="empty"><h3>' + esc(title) + '</h3><p>' + esc(text) + '</p>' + (actions ? '<div class="btn-row">' + actions + '</div>' : '') + '</div>'; }
-const stampLine = (iso, prefix) => iso ? '<span class="stamp">' + esc(prefix || 'עודכן ב־') + esc(fmtStamp(iso)) + '</span>' : '';
+const stampLine = (iso, prefix) => { if (!iso) return ''; const t = String(fmtStamp(iso)); let pf = prefix || 'עודכן ב־'; if (/^(היום|אתמול)/.test(t)) pf = pf.replace(/ב־$/, ''); if (pf && !/[\s־]$/.test(pf)) pf += ' '; return '<span class="stamp">' + esc(pf) + esc(t) + '</span>'; };
 const taskBtn = (key, label, cls) => { const s = Tasks.get(key); return '<button class="btn ' + (cls || '') + '" data-act="task" data-task="' + key + '"' + (s.status === 'running' ? ' disabled' : '') + '>' + (s.status === 'running' ? '<span class="spin" aria-hidden="true"></span>' : icon('refresh')) + esc(label) + '</button>'; };
 const ymLabel = (ym) => HEB_MONTHS[+ym.slice(5, 7) - 1] + ' ' + ym.slice(0, 4);
 const addYm = (ym, n) => addMonths(ym + '-01', n).slice(0, 7);
@@ -6528,7 +6528,7 @@ function viewInbox() {
   void q;
   const rs = lastRoutineSync();
   let h = pageHead('מיילים', 'המיילים ממוינים לפי נושא, חשיבות ותיקיות Gmail. סנכרון אוטומטי כשהדף פתוח (כל 4 שעות), ושגרת Claude מתוזמנת 3 פעמים ביום.', taskBtn('mail', 'סנכרן עכשיו', 'btn-gold') + '<button class="btn" data-act="mail-compose">' + icon('send') + 'מייל חדש</button>');
-  h += '<div class="row-meta" style="margin-bottom:12px">' + (S.settings.mailLastSync ? '<span>מסונכרן לאחרונה ב־' + esc(fmtStamp(S.settings.mailLastSync)) + '</span>' : '<span>עוד לא סונכרן</span>') + (rs ? '<span>סנכרון מתוזמן אחרון: ' + esc(fmtStamp(rs)) + '</span>' : '') + '<span data-live-chips>' + taskChipsHtml(['mail']) + '</span></div>';
+  h += '<div class="row-meta" style="margin-bottom:12px">' + (S.settings.mailLastSync ? '<span>מסונכרן לאחרונה ב־' + esc(fmtStamp(S.settings.mailLastSync)) + '</span>' : '<span>עוד לא סונכרן</span>') + (rs ? '<span>סנכרון מתוזמן אחרון: ' + esc(fmtStamp(rs)) + '</span>' : '') + '<span data-live-chips="mail">' + taskChipsHtml(['mail']) + '</span></div>';
   h += errBox(Tasks.get('mail'), 'task', 'mail');
   h += '<div class="chips-row" role="group" aria-label="קטגוריה"><button type="button" class="chip" data-act="inbox-cat" data-v="all" aria-pressed="' + (f.cat === 'all') + '">הכול <b class="num">' + inF.length + '</b></button>' +
     MAIL_CATS.map((c) => '<button type="button" class="chip" data-act="inbox-cat" data-v="' + esc(c) + '" aria-pressed="' + (f.cat === c) + '">' + esc(c) + ' <b class="num">' + (counts[c] || 0) + '</b></button>').join('') + '</div>';
@@ -6629,8 +6629,8 @@ function viewPrices() {
   const curs = Array.from(new Set(S.holdings.map((h) => String(h.priceCurrency || 'ILS').toUpperCase()).filter((c) => c !== 'ILS')));
   const last = S.holdings.reduce((a, x) => (String(x.priceTime || '') > a ? String(x.priceTime) : a), '');
   let h = pageHead('מחירים ואחזקות', S.holdings.length + ' אחזקות · ' + syms.length + ' סימולים · נכסים ' + esc(Calc.fmtShekel(totalAum())), taskBtn('prices', 'עדכן מחירים', 'btn-gold'));
-  h += '<p class="note note-gold" style="margin-bottom:12px"><b>ניסיוני (דרך Zapier):</b> המחירים נמשכים מ־Yahoo Finance דרך Zapier, ייתכן עיכוב של כמה דקות ואף יותר. כל בקשה צורכת משימת Zapier. אפשר תמיד להזין מחיר ידני.</p>';
-  h += '<div class="toolbar"><label class="switch"><input type="checkbox" data-on="autoPrices"' + (S.settings.autoPrices ? ' checked' : '') + '>רענון אוטומטי כל 15 דקות כשהדף פתוח</label>' + (last ? stampLine(last, 'עדכון אחרון: ') : '') + '<span data-live-chips>' + taskChipsHtml(['prices']) + '</span></div>';
+  h += (typeof isPwa9 === 'function' && isPwa9()) ? '<p class="note" style="margin-bottom:12px">המחירים מגיעים מ־alpha-engine (חינם, בלי מפתח) או מהמקור שבחרת בהגדרות. הם מתעדכנים כשהאפליקציה נפתחת ואז כל שעה כשהיא פתוחה. אפשר תמיד להזין מחיר ידני.</p>' : '<p class="note note-gold" style="margin-bottom:12px"><b>ניסיוני (דרך Zapier):</b> המחירים נמשכים מ־Yahoo Finance דרך Zapier, ייתכן עיכוב של כמה דקות ואף יותר. כל בקשה צורכת משימת Zapier. אפשר תמיד להזין מחיר ידני.</p>';
+  h += '<div class="toolbar"><label class="switch"><input type="checkbox" data-on="autoPrices"' + (S.settings.autoPrices ? ' checked' : '') + '>רענון אוטומטי כל 15 דקות כשהדף פתוח</label>' + (last ? stampLine(last, 'עדכון אחרון: ') : '') + '<span data-live-chips="prices">' + taskChipsHtml(['prices']) + '</span></div>';
   h += errBox(Tasks.get('prices'), 'task', 'prices');
   if (!S.holdings.length) return h + emptyState('אין אחזקות', 'אחזקות מוסיפים בכרטיס הלקוח, בלשונית "אחזקות".', '<button class="btn" data-nav="clients">ללקוחות</button>');
   h += '<section class="card">' + holdingsTable(S.holdings.slice().sort((a, b) => String(clientLabel(a.clientId)).localeCompare(String(clientLabel(b.clientId)), 'he') || String(a.symbol).localeCompare(String(b.symbol))), f, true) + '</section>';
@@ -9689,7 +9689,7 @@ function viewInboxV7() {
   const rs = lastRoutineSync();
   let h = pageHead('מיילים', 'רק מיילים עסקיים: חשבוניות, חיובים, לקוחות, ברוקרים ובנקים, רגולציה, פגישות והדוחות שלך. משרות, ניוזלטרים והודעות חשבון לא מוצגים.',
     taskBtn('mail', 'סנכרן עכשיו', 'btn-gold') + '<button class="btn" data-act="mail-rescan">' + icon('refresh') + 'סריקה מחדש של 30 יום</button><button class="btn btn-ghost" data-act="mail-compose">' + icon('send') + 'מייל חדש</button>');
-  h += '<div class="row-meta" style="margin-bottom:12px">' + (S.settings.mailLastSync ? '<span>סריקה אחרונה: ' + esc(fmtStamp(S.settings.mailLastSync)) + '</span>' : '<span>עוד לא סונכרן</span>') + (scan && scan.dropped ? '<span>בסריקה האחרונה סוננו ' + scan.dropped + ' מיילים לא עסקיים</span>' : '') + (rs ? '<span>שגרה מתוזמנת: ' + esc(fmtStamp(rs)) + '</span>' : '') + '<span data-live-chips>' + taskChipsHtml(['mail']) + '</span></div>';
+  h += '<div class="row-meta" style="margin-bottom:12px">' + (S.settings.mailLastSync ? '<span>סריקה אחרונה: ' + esc(fmtStamp(S.settings.mailLastSync)) + '</span>' : '<span>עוד לא סונכרן</span>') + (scan && scan.dropped ? '<span>בסריקה האחרונה סוננו ' + scan.dropped + ' מיילים לא עסקיים</span>' : '') + (rs ? '<span>שגרה מתוזמנת: ' + esc(fmtStamp(rs)) + '</span>' : '') + '<span data-live-chips="mail">' + taskChipsHtml(['mail']) + '</span></div>';
   h += errBox(Tasks.get('mail'), 'task', 'mail');
   h += '<div class="toolbar"><div class="field" style="flex:1 1 220px"><label class="sr-only" for="inboxSearch">חיפוש</label><input class="input" type="search" id="inboxSearch" placeholder="חיפוש בנושא, שולח, תקציר…" value="' + esc(f.q) + '"></div>' +
     '<label class="sr-only" for="inboxFolder">תיקייה</label><select class="select inline-select" id="inboxFolder" data-on="inboxFolder"><option value="all"' + (!f.folder || f.folder === 'all' ? ' selected' : '') + '>כל התיקיות</option><option value="inbox"' + (f.folder === 'inbox' ? ' selected' : '') + '>דואר נכנס</option>' +
@@ -10639,7 +10639,7 @@ function viewPortfolio() {
   h += kpiRow8([
     { label: 'שווי התיק', ico: 'trend', value: p.total > 0 ? p.total : aumNow(c), kind: 'ils', delta: lv.complete ? lv.dayChange : null, deltaLabel: lv.complete ? 'היום' : '', spark: pointsOf(c).slice(-30).map((x) => x.value), key: true },
     { label: 'רווח/הפסד על העלות', ico: 'report', value: p.plILS, kind: 'sils', sub: p.costILS ? 'עלות ' + Calc.moneyText(p.costILS) : 'אין עלות ממוצעת' },
-    { label: 'רווח מאז ההתחלה', ico: 'finance', value: r.hasData ? r.profit : null, kind: 'sils', sub: r.hasData ? Calc.signedText(r.pct / 100, { kind: 'ret', dec: 1 }) + ' על ' + Calc.moneyText(r.invested) : 'אין נתוני השקעה' },
+    { label: 'רווח מאז ההתחלה', ico: 'finance', value: r.hasData ? r.profit : null, kind: 'sils', sub: r.hasData ? Calc.signedText(r.pct / 100, { kind: 'ret', dec: 1, lrm: true }) + ' על ' + Calc.moneyText(r.invested) : 'אין נתוני השקעה' },
     { label: 'מזומן בתיק', ico: 'wallet', value: p.cash, kind: 'ils', sub: p.cashWeight != null ? pctPlain(p.cashWeight) + ' מהתיק' : '' }
   ], 'מדדי התיק');
   h += alertsCardHtml(c) + positionsCardHtml(c, p) + allocCardHtml(c, p) + tradesCardHtml(c) + aumRangeHtml();
@@ -10714,7 +10714,7 @@ function viewTax() {
   if (!c) return h + emptyState('אין לקוחות', '', '');
   const t = taxOf(c, y);
   h += '<p class="note note-gold small">' + esc(t.label) + '. החישוב מבוסס רק על העסקאות שנרשמו באפליקציה.</p>';
-  h += kpiRow8([{ label: 'רווח ממומש נטו', value: t.netRealised, kind: 'sils', key: true, sub: 'רווחים ' + Calc.moneyText(t.gains) + ' · הפסדים ' + Calc.signedText(t.losses) }, { label: 'הערכת מס רווחי הון', value: t.cgtEstimate, kind: 'ils', sub: Math.round(t.cgtRate * 100) + '% (הנחה)' }, { label: 'דיבידנדים ברוטו', value: t.divGross, kind: 'ils', sub: 'מס במקור ' + Calc.moneyText(t.divWithholding) }], 'מס');
+  h += kpiRow8([{ label: 'רווח ממומש נטו', value: t.netRealised, kind: 'sils', key: true, sub: 'רווחים ' + Calc.moneyText(t.gains) + ' · הפסדים ' + Calc.signedText(t.losses, { lrm: true }) }, { label: 'הערכת מס רווחי הון', value: t.cgtEstimate, kind: 'ils', sub: Math.round(t.cgtRate * 100) + '% (הנחה)' }, { label: 'דיבידנדים ברוטו', value: t.divGross, kind: 'ils', sub: 'מס במקור ' + Calc.moneyText(t.divWithholding) }], 'מס');
   const dec = +todayStr().slice(5, 7) === 12 && y === +todayStr().slice(0, 4);
   if (dec && t.losers.length) h += '<section class="card card-warn"><h2>' + icon('calendar') + 'דצמבר: אחזקות בהפסד לא ממומש</h2><p class="small">' + esc(Calc.DEC_TAX_NOTE) + '.</p><ul class="list8">' + t.losers.map((u) => '<li><bdi dir="ltr">' + esc(u.symbol) + '</bdi>' + deltaHtml(u.gainILS, 'ils') + '</li>').join('') + '</ul></section>';
   h += '<section class="card"><h2>ממומש ' + y + '</h2>' + (t.realised.length ? '<div class="table-wrap"><table class="table t8"><thead><tr><th scope="col">תאריך</th><th scope="col">נייר</th><th scope="col">כמות</th><th scope="col">תמורה</th><th scope="col">עלות</th><th scope="col">רווח</th></tr></thead><tbody>' + t.realised.map((r) => '<tr><td>' + esc(fmtDot(r.date)) + '</td><th scope="row"><bdi dir="ltr">' + esc(r.symbol) + '</bdi></th><td class="num">' + esc(String(r.qty)) + '</td><td class="num">' + mNum(r.proceedsILS) + '</td><td class="num">' + mNum(r.costILS) + '</td><td class="num">' + deltaHtml(r.gainILS, 'ils') + '</td></tr>').join('') + '</tbody></table></div>' : '<p class="muted">אין מכירות בשנה הזו.</p>') +
