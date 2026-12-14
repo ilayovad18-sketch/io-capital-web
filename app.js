@@ -3753,8 +3753,8 @@ Object.assign(Calc, (() => {
     const c = cfg || {}, it = item || {};
     if (c.on === false) return { biz: true, why: 'הסינון כבוי' };
     const rule = (c.rules || {})[bizRuleKey(it)];
-    if (rule === 'biz') return { biz: true, why: 'סימנת כשל העסק' };
-    if (rule === 'personal') return { biz: false, why: 'סימנת כלא של העסק' };
+    if (rule === 'biz') return { biz: true, why: 'סימנת: של העסק' };
+    if (rule === 'personal') return { biz: false, why: 'סימנת: לא של העסק' };
     if (it.clientId) return { biz: true, why: 'משויך ללקוח' };
     const text = [it.title, it.notes].filter(Boolean).join(' ');
     const pw = bizWordHit(text, bizWords(c.personal, BIZ_PERSONAL_WORDS));
@@ -12585,7 +12585,7 @@ function bizBarHtml() {
   const n = BizToday.hidden.size;
   const txt = BizToday.showAll
     ? 'מוצג הכול, כולל ' + n + ' פריטים שאינם של העסק'
-    : 'מסך היום מציג רק את העסק והלקוחות' + (n ? ' · הוסתרו ' + n + ' פריטים אחרים (לא נמחקו)' : '');
+    : 'מסך היום מציג רק את העסק והלקוחות' + (n ? (n === 1 ? ' · הוסתר פריט אחד אחר (לא נמחק)' : ' · הוסתרו ' + n + ' פריטים אחרים (לא נמחקו)') : '');
   return '<div class="biz-bar" role="status"><span class="small muted">' + icon('shield') + esc(txt) + '</span><span class="btn-row">' +
     (n ? '<button class="btn btn-sm btn-ghost" data-act="biz-toggle">' + (BizToday.showAll ? 'הסתרה' : 'הצגה') + '</button>' : '') +
     '<button class="btn btn-sm btn-ghost" data-act="biz-review">מה מוצג?</button></span></div>';
