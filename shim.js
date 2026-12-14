@@ -1,5 +1,5 @@
-/* IO Capital PWA b2ff336bf9 */
-(typeof globalThis !== "undefined" ? globalThis : window).IOP = Object.assign((typeof globalThis !== "undefined" ? globalThis : window).IOP || {}, { BUILD: "b2ff336bf9" });
+/* IO Capital PWA 520350f7ed */
+(typeof globalThis !== "undefined" ? globalThis : window).IOP = Object.assign((typeof globalThis !== "undefined" ? globalThis : window).IOP || {}, { BUILD: "520350f7ed" });
 /* ---- backend/supabase/functions/_shared (bundled) ---- */
 (function (G) {
 "use strict";
@@ -1278,7 +1278,7 @@ const out = {};
 /* ---- supabase.js ---- */
 /* IO Capital PWA · data location "Supabase": the same db surface as vault.js createDb (what the app's Storage calls),
    over Supabase's REST API (PostgREST) with plain fetch – no client library.
-   - Sign-in: e-mail code (Supabase Auth OTP: /auth/v1/otp, /auth/v1/verify). Only an existing user can get a code
+   - Sign-in: e-mail + password (password grant; no SMTP needed), or an e-mail code (Supabase Auth OTP: /auth/v1/otp, /auth/v1/verify) when a custom SMTP template carries {{ .Token }}. Only an existing user can get a code
      (create_user: false); the owner's account is made by the owner in the Supabase dashboard (docs/SETUP-he.md).
    - The access token lives in memory only. The refresh token is kept encrypted in the local vault (pwa/supabase), so the
      passphrase / Face ID still opens the app, and a stolen phone without them opens nothing.
@@ -1368,6 +1368,16 @@ const out = {};
         const r = await raw('POST', '/auth/v1/verify', { type: 'email', email: str(email).toLowerCase(), token: c });
         const j = await readBody(r);
         if (!r.ok || !j || !j.access_token) throw sbErr('verify', 'הקוד שגוי או שפג תוקפו. מבקשים קוד חדש.', r.status);
+        return keepSession(j);
+      },
+      // owner sign-in without e-mail: Supabase password grant (works with the default e-mail setup, no SMTP needed)
+      async signInPassword(email, password) {
+        const e = str(email).toLowerCase(), pw = typeof password === 'string' ? password : '';
+        if (!EMAIL_RE.test(e)) throw sbErr('bad_email', 'כתובת המייל לא תקינה');
+        if (!pw) throw sbErr('bad_password', 'הקלידו את הסיסמה של חשבון הבעלים ב־Supabase');
+        const r = await raw('POST', '/auth/v1/token?grant_type=password', { email: e, password: pw });
+        const j = await readBody(r);
+        if (!r.ok || !j || !j.access_token) throw sbErr('password', r.status === 429 ? 'יותר מדי ניסיונות. מחכים כמה דקות ומנסים שוב.' : r.status === 400 || r.status === 401 ? 'המייל או הסיסמה שגויים (או שהמשתמש לא אושר ב־Supabase).' : 'הכניסה נכשלה: ' + errMsg(j, r.status), r.status);
         return keepSession(j);
       },
       // after the vault opens: the saved refresh token -> a new session (one use: Supabase rotates it)
@@ -2319,8 +2329,11 @@ const out = {};
       '<div class="field"><label for="pwaSbKey">מפתח ציבורי (anon / publishable)</label><input class="input" id="pwaSbKey" dir="ltr" autocomplete="off" spellcheck="false" placeholder="sb_publishable_… או eyJ…" value="' + esc(x.key || '') + '"></div></div>';
     if (!x.user) {
       h += '<div class="pwa-grid" style="margin-top:8px"><div class="field"><label for="pwaSbEmail">המייל של חשבון הבעלים ב־Supabase</label><input class="input" id="pwaSbEmail" type="email" dir="ltr" autocomplete="email" value="' + esc(x.email || '') + '"></div>' +
-        (x.codeSent ? '<div class="field"><label for="pwaSbCode">הקוד שהגיע במייל</label><input class="input" id="pwaSbCode" inputmode="numeric" autocomplete="one-time-code" dir="ltr"></div>' : '') + '</div>' +
-        '<div class="btn-row" style="margin-top:8px">' + (x.codeSent ? '<button type="button" class="btn btn-gold" data-pwa="sb-verify">כניסה</button><button type="button" class="btn btn-ghost" data-pwa="sb-code">קוד חדש</button>' : '<button type="button" class="btn btn-gold" data-pwa="sb-code">שליחת קוד למייל</button>') + '</div>';
+        (x.codeSent ? '<div class="field"><label for="pwaSbCode">הקוד שהגיע במייל</label><input class="input" id="pwaSbCode" inputmode="numeric" autocomplete="one-time-code" dir="ltr"></div>'
+          : '<div class="field"><label for="pwaSbPass">הסיסמה של חשבון הבעלים ב־Supabase</label><input class="input" id="pwaSbPass" type="password" dir="ltr" autocomplete="current-password"></div>') + '</div>' +
+        '<div class="btn-row" style="margin-top:8px">' + (x.codeSent ? '<button type="button" class="btn btn-gold" data-pwa="sb-verify">כניסה</button><button type="button" class="btn btn-ghost" data-pwa="sb-code">קוד חדש</button>'
+          : '<button type="button" class="btn btn-gold" data-pwa="sb-pass">כניסה</button><button type="button" class="btn btn-ghost" data-pwa="sb-code">כניסה עם קוד במייל</button>') + '</div>' +
+        (x.codeSent ? '' : '<p class="caption">קוד במייל עובד רק אם הוגדר SMTP משלך ב־Supabase. בלי זה נכנסים עם סיסמה.</p>');
     } else {
       h += '<p><span class="pwa-status ' + (x.online === false ? 'warn' : 'ok') + '"><i></i>' + (x.online === false ? 'אין חיבור – עובדים מהעותק המוצפן בטלפון' : 'מחובר ל־Supabase') + ' · <bdi>' + esc(x.user.email || '') + '</bdi></span>' + (x.outbox ? ' · ' + esc(String(x.outbox)) + ' שינויים ממתינים לשליחה' : '') + '</p>' +
         '<div class="btn-row"><button type="button" class="btn" data-pwa="sb-migrate-check">העבר את הנתונים המקומיים ל־Supabase</button><button type="button" class="btn btn-ghost" data-pwa="sb-signout">התנתקות</button>' +
@@ -2329,7 +2342,7 @@ const out = {};
     if (x.msg) h += '<p class="caption" role="status">' + esc(x.msg) + '</p>';
     if (x.report) h += x.report;
     if (x.needsReload) h += '<div class="btn-row"><button type="button" class="btn btn-gold" data-pwa="reload">פתיחה מחדש עם ' + (sb ? 'Supabase' : 'הנתונים המקומיים') + '</button></div>';
-    return h + '<p class="caption">רק המפתח הציבורי נכנס לטלפון (לא service_role ולא sb_secret_). הכניסה בקוד חד־פעמי במייל; אסימון החידוש נשמר מוצפן בכספת. בלי רשת – קוראים מהעותק המוצפן, והשינויים נשלחים כשהרשת חוזרת.</p>';
+    return h + '<p class="caption">רק המפתח הציבורי נכנס לטלפון (לא service_role ולא sb_secret_). הכניסה עם מייל וסיסמה (הסיסמה לא נשמרת בטלפון); אסימון החידוש נשמר מוצפן בכספת. בלי רשת – קוראים מהעותק המוצפן, והשינויים נשלחים כשהרשת חוזרת.</p>';
   }
   // the migration report: before (counts) or after (per-field checksums), from migrate_core.compareLists
   function reportHtml(rep, phase) {
@@ -2442,11 +2455,13 @@ const out = {};
       '<button class="pwa-link" type="button" data-pwa="forgot">שכחתי את הסיסמה</button>',
     // Supabase mode, after the vault opened, when the saved sign-in no longer works
     sbsignin: (o) => brand('כניסה ל־Supabase') +
-      '<p>הנתונים נשמרים בפרויקט Supabase שלך. כדי להמשיך, נכנסים עם קוד שנשלח למייל של חשבון הבעלים.</p>' +
+      '<p>הנתונים נשמרים בפרויקט Supabase שלך. כדי להמשיך, נכנסים עם המייל והסיסמה של חשבון הבעלים.</p>' +
       '<form data-pwa-form="sb-signin" novalidate><label for="pwaSbE">מייל</label><input class="pwa-in" type="email" id="pwaSbE" dir="ltr" autocomplete="email" value="' + esc(o.email || '') + '">' +
-      (o.codeSent ? '<label for="pwaSbC">הקוד מהמייל</label><input class="pwa-in" id="pwaSbC" inputmode="numeric" autocomplete="one-time-code" dir="ltr">' : '') +
+      (o.codeSent ? '<label for="pwaSbC">הקוד מהמייל</label><input class="pwa-in" id="pwaSbC" inputmode="numeric" autocomplete="one-time-code" dir="ltr">'
+        : '<label for="pwaSbP">סיסמה</label><input class="pwa-in" type="password" id="pwaSbP" dir="ltr" autocomplete="current-password">') +
       (o.err ? '<div class="pwa-err" role="alert">' + esc(o.err) + '</div>' : '') +
-      '<button class="pwa-btn gold" type="submit">' + (o.codeSent ? 'כניסה' : 'שליחת קוד') + '</button></form>' +
+      '<button class="pwa-btn gold" type="submit">כניסה</button></form>' +
+      (o.codeSent ? '' : '<button class="pwa-link" type="button" data-pwa="sb-signin-code">כניסה עם קוד במייל (רק עם SMTP משלך)</button>') +
       '<button class="pwa-link" type="button" data-pwa="sb-to-local">לחזור לנתונים המקומיים</button>',
     forgot: (o) => brand('שכחתי את הסיסמה') +
       '<p>את הסיסמה <b>אי אפשר לשחזר</b>: הנתונים בטלפון מוצפנים בה, ואין ממנה עותק בשום מקום – לא אצלנו, לא בגוגל ולא ב־Claude.</p>' +
@@ -2748,10 +2763,17 @@ const out = {};
       openData();
     } else if (kind === 'sb-signin') {
       const email = String(($('#pwaSbE') || {}).value || '').trim(), code = String(($('#pwaSbC') || {}).value || '').trim();
+      const pwEl = $('#pwaSbP'), pw = pwEl ? String(pwEl.value || '') : '';
       try {
-        if (!screenOpts.codeSent || !code) { await sb.auth.sendCode(email); saveCfg({ sbEmail: email }); show('sbsignin', { email, codeSent: true }); return; }
-        show('busy', { text: 'נכנס…' });
-        await sb.auth.verify(email, code);
+        if (screenOpts.codeSent) {
+          if (!code) { await sb.auth.sendCode(email); saveCfg({ sbEmail: email }); show('sbsignin', { email, codeSent: true }); return; }
+          show('busy', { text: 'נכנס…' });
+          await sb.auth.verify(email, code);
+        } else {
+          if (pwEl) pwEl.value = '';
+          show('busy', { text: 'נכנס…' });
+          await sb.auth.signInPassword(email, pw); saveCfg({ sbEmail: email });
+        }
         if (!(await sb.auth.isOwner())) { await sb.auth.signOut(); show('sbsignin', { email, err: 'החשבון הזה אינו מוגדר כבעלים בפרויקט (טבלת app_owners). ההוראות ב־docs/SETUP-he.md.' }); return; }
         sbDb = sb.db; loadApp();
       } catch (err) { show('sbsignin', { email, codeSent: screenOpts.codeSent, err: err.message || 'הכניסה נכשלה' }); }
@@ -2871,6 +2893,28 @@ const out = {};
         await sb.auth.sendCode(email); dataUi.codeSent = true; dataUi.msg = 'נשלח קוד ל־' + email + '. הוא תקף לזמן קצר.';
       } catch (e) { dataUi.msg = e.message || 'שליחת הקוד נכשלה'; }
       rerenderSettings();
+    },
+    'sb-pass': async () => {
+      const url = String(($('#pwaSbUrl') || {}).value || cfg().sbUrl).trim(), key = String(($('#pwaSbKey') || {}).value || cfg().sbKey).trim(), email = String(($('#pwaSbEmail') || {}).value || cfg().sbEmail).trim();
+      const pwEl = $('#pwaSbPass'), pw = pwEl ? String(pwEl.value || '') : '';
+      if (pwEl) pwEl.value = '';
+      const bad = IOP.SupabaseLib.checkConfig(url, key);
+      if (bad) { dataUi.msg = bad; rerenderSettings(); return; }
+      saveCfg({ sbUrl: new URL(url).origin, sbKey: key, sbEmail: email });
+      try {
+        if (!sb || sb.url !== new URL(url).origin) sb = IOP.createSupabase({ url, anonKey: key, vault });
+        await sb.auth.signInPassword(email, pw);
+        if (!(await sb.auth.isOwner())) { await sb.auth.signOut(); dataUi.msg = 'החשבון הזה אינו מוגדר כבעלים בפרויקט (טבלת app_owners). ההוראות ב־docs/SETUP-he.md.'; rerenderSettings(); return; }
+        dataUi.codeSent = false;
+        dataUi.msg = sbDb ? 'מחובר.' : 'מחובר. אפשר להעביר את הנתונים המקומיים (מומלץ), או לפתוח מחדש עם Supabase אם הנתונים כבר שם.';
+        if (!sbDb) { saveCfg({ dataMode: 'supabase' }); dataUi.needsReload = true; }
+      } catch (e) { dataUi.msg = e.message || 'הכניסה נכשלה'; }
+      rerenderSettings();
+    },
+    'sb-signin-code': async () => {
+      const email = String(($('#pwaSbE') || {}).value || cfg().sbEmail || '').trim();
+      try { await sb.auth.sendCode(email); saveCfg({ sbEmail: email }); show('sbsignin', { email, codeSent: true }); }
+      catch (err) { show('sbsignin', { email, err: err.message || 'שליחת הקוד נכשלה' }); }
     },
     'sb-verify': async () => {
       const code = String(($('#pwaSbCode') || {}).value || '').trim();
