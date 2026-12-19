@@ -3772,6 +3772,113 @@ Object.assign(Calc, (() => {
     WA_ME_TYPES, WA_ME_TEMPLATES, waMeType, waTemplateFor, waTemplateCheck, waLogEntry, waSentHistory,
     BIZ_PERSONAL_WORDS, BIZ_WORDS, bizNorm, bizWordHit, bizRuleKey, bizClassify };
 })());
+
+/* ---------- v9.7 pure functions for the new home and clients screens: the change of a value series over a period, its
+   peak, a running count of clients by start date, the day's task progress, the period choice, a short "when" in Hebrew,
+   the clients table (filter groups, sorting) and share bars. No storage, no DOM, no clock: "today" always comes in. ---------- */
+Object.assign(Calc, (() => {
+  const str = (v) => String(v == null ? '' : v).trim();
+  const isDay = (s) => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ''));
+  const n0 = (v) => { const x = typeof v === 'number' ? v : parseFloat(v); return isFinite(x) ? x : 0; };
+  const dayMs = (s) => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10));
+  const isoUTC = (ms) => new Date(ms).toISOString().slice(0, 10);
+  const addD = (s, n) => isoUTC(dayMs(s) + n * 86400000);
+
+  // the period the home and clients screens look back over
+  const HOME_RANGES = [['7', '7 ימים'], ['30', '30 ימים'], ['90', '90 ימים'], ['365', 'שנה']];
+  const homeRange = (v) => { const s = str(v); return HOME_RANGES.some((r) => r[0] === s) ? s : '30'; };
+  const homeRangeLabel = (v) => (HOME_RANGES.find((r) => r[0] === homeRange(v)) || HOME_RANGES[1])[1];
+
+  // first and last positive value of a series [{ date, value }] -> { first, last, change, pct } (pct null without a base)
+  function seriesDelta(points) {
+    const ps = (points || []).filter((p) => p && n0(p.value) > 0);
+    if (ps.length < 2) return null;
+    const first = n0(ps[0].value), last = n0(ps[ps.length - 1].value);
+    return { first, last, change: Math.round((last - first) * 100) / 100, pct: first > 0 ? (last - first) / first : null };
+  }
+  // the highest point; null when the series is flat or has fewer than 3 points (nothing worth marking)
+  function seriesPeak(points) {
+    const ps = (points || []).filter((p) => p && n0(p.value) > 0);
+    if (ps.length < 3) return null;
+    let best = ps[0];
+    ps.forEach((p) => { if (n0(p.value) > n0(best.value)) best = p; });
+    const min = Math.min.apply(null, ps.map((p) => n0(p.value)));
+    return n0(best.value) > min ? { date: best.date, value: n0(best.value) } : null;
+  }
+  // how many of the given start dates are on or before each of `steps` evenly spaced days that end today
+  // (days without a start date count from the beginning) -> [numbers], oldest first
+  function countSeries(startDates, today, days, steps) {
+    if (!isDay(today)) return [];
+    const n = Math.max(2, steps || 12), span = Math.max(1, days || 30), out = [];
+    const ds = (startDates || []).map((d) => (isDay(d) ? d : ''));
+    for (let i = n - 1; i >= 0; i--) {
+      const at = addD(today, -Math.round((span * i) / (n - 1)));
+      out.push(ds.filter((d) => !d || d <= at).length);
+    }
+    return out;
+  }
+  // start dates inside the last `days` days (today included)
+  const newSince = (startDates, today, days) => { if (!isDay(today)) return 0; const from = addD(today, -(Math.max(1, days) - 1)); return (startDates || []).filter((d) => isDay(d) && d >= from && d <= today).length; };
+
+  // the day's tasks: open ones due today or earlier, and the ones finished today -> { done, open, total, pct }
+  function todayProgress(tasks, today) {
+    let done = 0, open = 0;
+    (tasks || []).forEach((t) => {
+      if (!t) return;
+      if (t.status === 'done') { if (str(t.doneAt).slice(0, 10) === today) done++; return; }
+      if (isDay(t.due) && t.due <= today) open++;
+    });
+    const total = done + open;
+    return { done, open, total, pct: total ? done / total : null };
+  }
+
+  // "היום" / "אתמול" / "לפני 3 ימים" / "בעוד 2 ימים" / dd.mm.yyyy for anything further than a week
+  function relDay(d, today) {
+    if (!isDay(d) || !isDay(today)) return '';
+    const k = Math.round((dayMs(today) - dayMs(d)) / 86400000);
+    if (k === 0) return 'היום';
+    if (k === 1) return 'אתמול';
+    if (k === -1) return 'מחר';
+    if (k > 1 && k <= 7) return 'לפני ' + k + ' ימים';
+    if (k < -1 && k >= -7) return 'בעוד ' + (-k) + ' ימים';
+    return d.slice(8, 10) + '.' + d.slice(5, 7) + '.' + d.slice(0, 4);
+  }
+
+  // the clients table: filter groups by status (intake is its own group, decided by the caller)
+  const CLIENT_GROUPS = [['all', 'הכול'], ['active', 'פעילים'], ['intake', 'בקליטה'], ['leads', 'בתהליך'], ['frozen', 'מוקפאים'], ['out', 'לא רלוונטי']];
+  function clientGroup(c, intake) {
+    if (!c) return 'out';
+    if (intake) return 'intake';
+    if (c.status === 'לקוח פעיל') return 'active';
+    if (c.status === 'מוקפא') return 'frozen';
+    if (c.status === 'לא רלוונטי') return 'out';
+    return 'leads'; // ליד, שיחת היכרות, אפיון, הצעה נשלחה, or a status the app does not know
+  }
+  const inGroup = (g, key) => key === 'all' ? g !== 'out' : g === key;
+  // rows: [{ name, value, ret, updated, active }]; key: name | value | ret | updated; dir: asc | desc. Missing values go last.
+  const SORT_KEYS = ['name', 'value', 'ret', 'updated'];
+  function sortClientRows(rows, key, dir) {
+    const k = SORT_KEYS.indexOf(key) >= 0 ? key : 'value', sgn = dir === 'asc' ? 1 : -1;
+    const miss = (v) => v == null || v === '' || (typeof v === 'number' && !isFinite(v));
+    return (rows || []).slice().sort((a, b) => {
+      const x = a[k], y = b[k];
+      if (miss(x) && miss(y)) return str(a.name).localeCompare(str(b.name), 'he');
+      if (miss(x)) return 1;
+      if (miss(y)) return -1;
+      const c = k === 'name' ? str(x).localeCompare(str(y), 'he') : k === 'updated' ? String(x).localeCompare(String(y)) : x - y;
+      return c ? sgn * c : str(a.name).localeCompare(str(b.name), 'he');
+    });
+  }
+  // share of a total for bar lists -> [{ ...item, share (0..1 of the total), width (0..1 of the largest) }]
+  function shareBars(items, total) {
+    const list = (items || []).filter((x) => x && n0(x.value) > 0);
+    const max = list.reduce((m, x) => Math.max(m, n0(x.value)), 0), tot = n0(total) > 0 ? n0(total) : list.reduce((s, x) => s + n0(x.value), 0);
+    return list.map((x) => Object.assign({}, x, { share: tot > 0 ? n0(x.value) / tot : 0, width: max > 0 ? n0(x.value) / max : 0 }));
+  }
+
+  return { HOME_RANGES, homeRange, homeRangeLabel, seriesDelta, seriesPeak, countSeries, newSince, todayProgress, relDay,
+    CLIENT_GROUPS, clientGroup, inGroup, sortClientRows, shareBars };
+})());
 // CALC-END
 
 
@@ -12664,5 +12771,239 @@ Object.assign(actions, {
   'biz-words-reset': () => bizWordsReset()
 });
 Object.assign(window.ioApp, { v96: { BizToday, bizKeep, bizReviewDialog, bizSetRule, bizSettingsSave } });
+
+/* ================= v9.7: glass design, a new home screen and a new clients screen ================= */
+// Pure helpers are in src/calc_v8.js (Calc.seriesDelta, seriesPeak, countSeries, newSince, todayProgress, relDay,
+// clientGroup, sortClientRows, shareBars), unit-tested in calc.test.js. Everything here only reads S and draws HTML;
+// the buttons reuse the existing actions (open-client, intake-new, export-xlsx, run-all, …), so nothing new writes or sends.
+// The home screen keeps every block of the v9.6 command center below the new top (the business-only bar, the market strip,
+// attention, today, tasks, portfolios, money, schedule); only the old hero, the old KPI row and the old band are replaced.
+UI.homeChart = UI.homeChart || 'value';
+UI.c97 = UI.c97 || { group: 'all', sort: 'value', dir: 'desc', view: 'table', more: false };
+const h97Range = () => Calc.homeRange(S.settings && S.settings.homeRange);
+const h97Days = () => +h97Range();
+const h97Arrow = (v) => (v == null || !isFinite(v) || v === 0 ? '' : v > 0 ? '▲ ' : '▼ ');
+const h97Pct = (r) => (r == null || !isFinite(r) ? '' : (Math.abs(r * 100) >= 100 ? Math.round(Math.abs(r * 100)) : (Math.round(Math.abs(r * 1000)) / 10).toFixed(1)) + '%');
+// a delta pill: the arrow and the word ("עלייה" / "ירידה") for screen readers, never colour alone
+function h97Delta(v, text) {
+  if (v == null || !isFinite(v)) return '';
+  const tone = v > 0 ? 'up' : v < 0 ? 'down' : 'flat';
+  return '<span class="d97 ' + tone + '"><span class="sr-only">' + (v > 0 ? 'עלייה' : v < 0 ? 'ירידה' : 'ללא שינוי') + ' </span><bdi dir="ltr">' + esc(h97Arrow(v) + (text || h97Pct(v))) + '</bdi></span>';
+}
+// one KPI card: icon tile, label, delta pill, the number (o.count = { v, kind } is counted up on load like the v8 cards), a line under it and a sparkline
+function k97(o) {
+  const tag = o.nav ? 'button' : 'div';
+  return '<' + tag + (o.nav ? ' type="button" data-nav="' + esc(o.nav) + '"' : '') + ' class="k97 c-' + esc(o.color || 'gold') + (o.tone ? ' ' + o.tone : '') + '">' +
+    '<span class="k97-top"><span class="k97-ico c-' + esc(o.color || 'gold') + '" aria-hidden="true">' + icon(o.ico) + '</span><span class="k97-l">' + esc(o.label) + '</span>' + (o.delta || '') + '</span>' +
+    '<span class="k97-v num" dir="ltr">' + (o.count && o.count.v != null && isFinite(o.count.v) ? '<bdi dir="ltr" class="num" data-count="' + Number(o.count.v) + '" data-kind="' + esc(o.count.kind || 'num') + '" data-dec="0">' + esc(fmtKind(o.count.v, o.count.kind || 'num', 0)) + '</bdi>' : o.value) + '</span>' +
+    '<span class="k97-b"><span class="k97-s">' + esc(o.sub || '') + '</span>' + (o.spark && o.spark.length > 1 ? svgSpark(o.spark, { w: 116, h: 40, cls: 'k97-sp c-' + (o.color || 'gold') }) : '') + '</span></' + tag + '>';
+}
+const h97Seg = (act, cur, opts, label) => '<div class="seg seg97" role="group" aria-label="' + esc(label) + '">' + opts.map((x) => '<button type="button" data-act="' + act + '" data-v="' + esc(x[0]) + '" aria-pressed="' + (cur === x[0]) + '">' + esc(x[1]) + '</button>').join('') + '</div>';
+// the period in words: [the last N days, N days ago, in the list]
+const H97_LBL = { '7': ['7 הימים האחרונים', 'לפני 7 ימים', '7 ימים אחרונים'], '30': ['30 הימים האחרונים', 'לפני 30 ימים', '30 ימים אחרונים'], '90': ['90 הימים האחרונים', 'לפני 90 ימים', '90 ימים אחרונים'], '365': ['השנה האחרונה', 'לפני שנה', 'שנה אחרונה'] };
+const h97Lbl = (i) => H97_LBL[h97Range()][i];
+const h97RangeSel = () => '<label class="sr-only" for="h97range">תקופה</label><span class="sel97">' + icon('calendar') + '<select class="select inline-select" id="h97range">' + Calc.HOME_RANGES.map((r) => '<option value="' + r[0] + '"' + (r[0] === h97Range() ? ' selected' : '') + '>' + esc(H97_LBL[r[0]][2]) + '</option>').join('') + '</select></span>';
+// cut one <section …>…</section> (nested sections counted) that starts with `marker`
+function h97Cut(h, marker) {
+  const a = h.indexOf(marker);
+  if (a < 0) return h;
+  let i = a + marker.length, depth = 1;
+  while (depth > 0) {
+    const o = h.indexOf('<section', i), c = h.indexOf('</section>', i);
+    if (c < 0) return h;
+    if (o >= 0 && o < c) { depth++; i = o + 8; } else { depth--; i = c + 10; }
+  }
+  return h.slice(0, a) + h.slice(i);
+}
+const h97BizTasks = () => S.tasks.filter((t) => t && bizKeep({ kind: 'task', source: 'app', title: t.title, notes: t.notes, clientId: t.clientId && clientById(t.clientId) ? t.clientId : '' }));
+const h97Avatar = (c, cls) => '<span class="avatar' + (c && c.type === 'business' ? ' biz' : '') + (cls ? ' ' + cls : '') + '" aria-hidden="true">' + esc(initials(c ? c.name : '?')) + '</span>';
+
+/* ---------------- home ---------------- */
+function h97Kpis() {
+  const t = todayStr(), days = h97Days(), act = S.clients.filter(isActive), aum = totalAum();
+  const ser = aumSeriesNow(days), dlt = Calc.seriesDelta(ser);
+  const starts = act.map((c) => c.startDate || ''), newN = Calc.newSince(starts, t, days);
+  const ym = t.slice(0, 7), pym = addYm(ym, -1), vat = S.settings.vatRate;
+  const lm = Calc.ledgerKpis(S.ledger, [ym], vat), lp = Calc.ledgerKpis(S.ledger, [pym], vat);
+  const nets = []; for (let i = 11; i >= 0; i--) nets.push(Calc.ledgerKpis(S.ledger, [addYm(ym, -i)], vat).net);
+  const netD = lp.count && lp.net !== 0 ? (lm.net - lp.net) / Math.abs(lp.net) : null;
+  const dc = dayChangeAll(), ser14 = aumSeriesNow(14).map((p) => p.value);
+  return '<section class="k97-row" aria-label="מדדי הבית">' +
+    k97({ label: 'שווי כל התיקים', ico: 'trend', color: 'gold', count: { v: aum, kind: 'ils' }, delta: dlt ? h97Delta(dlt.pct) : '', sub: dlt ? 'מול ' + h97Lbl(1) + ', כולל הפקדות' : 'אין עדיין היסטוריית שווי', spark: ser.map((p) => p.value), nav: 'portfolio' }) +
+    k97({ label: 'לקוחות פעילים', ico: 'clients', color: 'violet', count: { v: act.length, kind: 'num' }, delta: newN ? h97Delta(newN, '+' + newN) : '', sub: newN ? (newN === 1 ? 'לקוח חדש' : newN + ' חדשים') + ' ב־' + h97Lbl(0) : 'פרטיים ' + act.filter((c) => c.type !== 'business').length + ' · עסקים ' + act.filter((c) => c.type === 'business').length, spark: Calc.countSeries(starts, t, days, 12), nav: 'clients' }) +
+    k97({ label: 'נטו עסקי החודש', ico: 'wallet', color: 'teal', count: { v: lm.net, kind: 'sils' }, delta: netD != null ? h97Delta(netD) : '', sub: lm.count ? 'הכנסות ' + compact(lm.income) + ' · הוצאות ' + compact(lm.expense) + (netD != null ? ' · מול ' + Calc.monthName(pym) : '') : 'אין עדיין רישומים מאושרים החודש', spark: nets, nav: 'mailmoney' }) +
+    k97({ label: 'שינוי היום', ico: 'report', color: 'rose', value: '—', count: dc ? { v: dc.change, kind: 'sils' } : null, delta: dc && dc.pct != null ? h97Delta(dc.pct) : '', sub: dc ? 'לפי מחירי סגירה · ' + dc.n + (dc.n === 1 ? ' תיק' : ' תיקים') : 'אין מחירים מהיום ומאתמול', spark: ser14, nav: 'perf' }) +
+    '</section>';
+}
+function h97Chart() {
+  const days = h97Days(), mode = UI.homeChart === 'money' ? 'money' : 'value';
+  const ser = aumSeriesNow(days), pk = mode === 'value' ? Calc.seriesPeak(ser) : null;
+  const head = '<div class="card-head"><div><h2>' + (mode === 'money' ? 'הכנסות והוצאות' : 'שווי מנוהל') + '</h2><p>' + (mode === 'money' ? '12 חודשים אחרונים · רישומים מאושרים בלבד' : h97Lbl(2) + ' · לפי יום') + '</p></div>' +
+    h97Seg('h97-chart', mode, [['value', 'שווי'], ['money', 'כספים']], 'מה מוצג בגרף') + '</div>';
+  const peak = pk ? '<div class="pk97"><span class="vchip">' + icon('sparkle') + 'שיא: <bdi dir="ltr" class="num">' + esc(Calc.fmtShekel(pk.value)) + '</bdi> · ' + esc(fmtDot(pk.date)) + '</span></div>' : '';
+  return '<section class="card g97 ch97" aria-label="גרף">' + head + peak + (mode === 'money' ? moneyBarsHtml(12) : svgArea(ser, { label: 'שווי כל התיקים ב־' + h97Lbl(0), empty: 'עוד אין היסטוריית שווי. עדכון שווי ראשון יתחיל את הגרף.' })) + '</section>';
+}
+function h97Ring(pct) {
+  const size = 132, sw = 12, r = (size - sw) / 2, c = 2 * Math.PI * r, p = pct == null ? 0 : Math.max(0, Math.min(1, pct));
+  return '<svg class="ring97" viewBox="0 0 ' + size + ' ' + size + '" aria-hidden="true"><defs><linearGradient id="g97ring" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8F7CF6"/><stop offset="1" stop-color="#3EC6C1"/></linearGradient></defs>' +
+    '<circle class="r97-bg" cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + Calc.r2(r) + '" stroke-width="' + sw + '"/>' +
+    '<circle class="r97-fg" cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + Calc.r2(r) + '" stroke-width="' + sw + '" stroke="url(#g97ring)" stroke-linecap="round" stroke-dasharray="' + Calc.r2(c * p) + ' ' + Calc.r2(c) + '" transform="rotate(-90 ' + size / 2 + ' ' + size / 2 + ')"/>' +
+    '<text class="r97-n" x="' + size / 2 + '" y="' + (size / 2 + 4) + '" text-anchor="middle" direction="ltr">' + (pct == null ? '—' : Math.round(p * 100) + '%') + '</text>' +
+    '<text class="r97-s" x="' + size / 2 + '" y="' + (size / 2 + 24) + '" text-anchor="middle">מהמשימות להיום</text></svg>';
+}
+function h97Today() {
+  const t = todayStr(), pr = Calc.todayProgress(h97BizTasks(), t);
+  const meet = allEvents(t, t).length, mails = openMails().filter((m) => m.importance === 'high' || m.status === 'new').length;
+  const inv = (S.invoices || []).filter((i) => ['issued', 'sent', 'viewed'].indexOf(i.status) >= 0);
+  const late = inv.filter((i) => Calc.invoiceStatus(i, t) === 'overdue').length;
+  const dep = S.clients.filter((c) => isActive(c) && Calc.num(c.monthlyDeposit) > 0 && +t.slice(8, 10) <= 5).length;
+  const row = (dot, label, val, nav) => '<li><span class="dot97 ' + dot + '" aria-hidden="true"></span><span class="lg97-k">' + esc(label) + '</span>' + (nav ? '<button type="button" class="lg97-v link-btn" data-nav="' + nav + '">' + val + '</button>' : '<span class="lg97-v">' + val + '</span>') + '</li>';
+  return '<section class="card g97 td97" aria-label="היום"><div class="card-head"><div><h2>היום</h2><p>' + esc(dayName(t)) + ', ' + esc(fmtDot(t)) + '</p></div><button class="btn btn-sm" data-nav="workday">' + icon('sun') + 'יום עבודה</button></div>' +
+    '<div class="td97-body">' + h97Ring(pr.pct) + '<ul class="lg97">' +
+      row('violet', 'פגישות היום', String(meet), 'meetings') +
+      row('teal', 'משימות פתוחות', String(pr.open) + (pr.done ? ' <span class="muted small">(' + pr.done + ' בוצעו)</span>' : ''), 'tasks') +
+      row('rose', 'מיילים שמחכים', String(mails), 'inbox') +
+      row('gold', 'חשבונות פתוחים', String(inv.length) + (late ? ' <span class="neg small">(' + late + ' באיחור)</span>' : ''), 'billing') +
+      (dep ? row('green', 'הפקדות חודשיות צפויות', String(dep), '') : '') + '</ul></div>' +
+    (pr.total ? '' : '<p class="caption">אין משימות להיום. משימה חדשה נכנסת לכאן לבד.</p>') +
+    '<div class="td97-lic">' + licenceGaugeHtml({ compact: true }) + '<button class="btn btn-sm btn-ghost" data-act="lic-open">פירוט</button></div></section>';
+}
+function h97Activity() {
+  const t = todayStr(), items = [];
+  S.clients.filter((c) => c.status !== 'לא רלוונטי').forEach((c) => activityOf(c).slice(0, 6).forEach((x) => { if (x.d <= t) items.push(Object.assign({ c }, x)); }));
+  items.sort((a, b) => String(b.d).localeCompare(String(a.d)));
+  const list = items.slice(0, 7);
+  return '<section class="card g97 ac97" aria-label="פעילות אחרונה"><div class="card-head"><div><h2>פעילות אחרונה</h2><p>מיילים, עסקאות, פגישות והחלטות בכל התיקים</p></div></div>' +
+    (list.length ? '<ul class="ac97-list">' + list.map((x) => '<li><button type="button" class="ac97-row" data-act="open-client" data-id="' + esc(x.c.id) + '">' + h97Avatar(x.c, 'sm') +
+      '<span class="ac97-main"><span class="ac97-t"><b>' + esc(x.c.name) + '</b><span class="ac97-k">' + icon(x.ico) + esc(x.k) + '</span></span><span class="ac97-s">' + esc(String(x.t || '').slice(0, 90)) + '</span></span>' +
+      '<span class="ac97-d">' + esc(Calc.relDay(x.d, t)) + '</span></button></li>').join('') + '</ul>'
+      : '<p class="empty-sm">עוד אין פעילות מתועדת. מיילים, עסקאות ופגישות של לקוחות יופיעו כאן.</p>') + '</section>';
+}
+function h97Top() {
+  const act = S.clients.filter((c) => c.status !== 'לא רלוונטי').map((c) => ({ c, value: aumNow(c) })).sort((a, b) => b.value - a.value);
+  const bars = Calc.shareBars(act.slice(0, 6).map((x) => ({ id: x.c.id, c: x.c, value: x.value })), totalAum());
+  return '<section class="card g97 tp97" aria-label="התיקים הגדולים"><div class="card-head"><div><h2>התיקים הגדולים</h2><p>' + act.filter((x) => x.value > 0).length + ' תיקים עם שווי · ' + esc(Calc.fmtShekel(totalAum())) + '</p></div><button class="btn btn-sm" data-nav="clients">לכל הלקוחות</button></div>' +
+    (bars.length ? '<ul class="bar97">' + bars.map((b, i) => '<li><button type="button" data-act="open-client" data-id="' + esc(b.id) + '"><span class="bar97-top"><span class="bar97-k">' + h97Avatar(b.c, 'xs') + esc(b.c.name) + '</span><span class="bar97-v num" dir="ltr">' + esc(Calc.fmtShekel(b.value)) + '</span><span class="bar97-p num" dir="ltr">' + Math.round(b.share * 100) + '%</span></span>' +
+      '<span class="bar97-track" aria-hidden="true"><i class="b' + (i % 4) + '" style="width:' + Math.max(3, Math.round(b.width * 100)) + '%"></i></span></button></li>').join('') + '</ul>'
+      : '<p class="empty-sm">עוד אין תיקים עם שווי.</p>') + '</section>';
+}
+function h97Head(attnN) {
+  const t = todayStr(), n = attnN + tasksDueNow().length;
+  return '<header class="hd97"><div class="hd97-t"><h1 tabindex="-1"><span class="hd97-sun" aria-hidden="true">' + icon('sun') + '</span>' + esc(greeting()) + ', ' + esc(S.settings.ownerName || 'עילאי') + '</h1>' +
+    '<p class="lead">' + esc(dayName(t)) + ', ' + esc(fmtDot(t)) + ' · ' + (n ? (n === 1 ? 'דבר אחד מחכה לך היום' : n + ' דברים מחכים לך היום') : 'אין משהו דחוף היום') + '</p></div>' +
+    '<div class="hd97-a">' + h97RangeSel() + '<button class="btn btn-gold" data-act="run-all">' + icon('bolt') + 'הרץ הכול</button></div>' +
+    '<div class="hd97-q btn-row"><button class="btn btn-sm" data-act="intake-new">' + icon('users') + 'קליטת לקוח</button><button class="btn btn-sm" data-act="su-open">' + icon('send') + 'עדכון ללקוח</button><button class="btn btn-sm" data-act="new-meeting">' + icon('calendar') + 'פגישה</button><button class="btn btn-sm" data-act="new-task">' + icon('tasks') + 'משימה</button><button class="btn btn-sm" data-nav="fastupdate">' + icon('refresh') + 'עדכון שווי מהיר</button></div>' +
+    '<div class="task-chips" data-live-chips>' + taskChipsHtml() + '</div></header>';
+}
+const viewDashboard96b = VIEWS.dashboard;
+function viewDashboard97() {
+  let old = viewDashboard96b();
+  old = h97Cut(old, '<section class="cc-hero"');
+  old = h97Cut(old, '<section class="k8-row" aria-label="מדדי הבית">');
+  old = h97Cut(old, '<section class="band" aria-label="תמונת מצב">');
+  const attn = attentionItems().length;
+  return '<div class="v97">' + h97Head(attn) + h97Kpis() + '<div class="g97-a">' + h97Chart() + h97Today() + '</div>' +
+    '<div class="g97-b">' + h97Activity() + h97Top() + '</div></div>' + old;
+}
+
+/* ---------------- clients ---------------- */
+function c97Rows() {
+  return S.clients.map((c) => {
+    const vn = valueNowOf(c), r = reportNow(c), h = healthOf(c), lv = vn.live || {};
+    return { c, id: c.id, name: c.name, value: vn.value > 0 ? vn.value : (aumNow(c) > 0 ? aumNow(c) : null), ret: r.hasData ? r.pct : null, profit: r.hasData ? r.profit : null,
+      day: lv.complete && lv.dayPct != null ? lv.dayPct : null, updated: lastValueDateOf(c) || '', health: h, group: Calc.clientGroup(c, intakeOpen(c)), active: isActive(c) };
+  });
+}
+function c97Filtered(rows) {
+  const q = String(UI.clientSearch || '').trim().toLowerCase(), g = UI.c97.group, ty = UI.clientType;
+  return rows.filter((x) => Calc.inGroup(x.group, g) && (ty === 'all' || (ty === 'business' ? x.c.type === 'business' : x.c.type !== 'business')) &&
+    (!q || [x.c.name, x.c.contact, x.c.email, x.c.phone, x.c.city, x.c.tag].join(' ').toLowerCase().indexOf(q) >= 0));
+}
+const C97_LIMIT = 50;
+function c97Th(key, label, cls) {
+  const on = UI.c97.sort === key, dir = on ? UI.c97.dir : '';
+  return '<th class="' + (cls || '') + '" aria-sort="' + (on ? (dir === 'asc' ? 'ascending' : 'descending') : 'none') + '"><button type="button" class="th97" data-act="c97-sort" data-v="' + key + '">' + esc(label) + '<span class="th97-i" aria-hidden="true">' + (on ? (dir === 'asc' ? '↑' : '↓') : '↕') + '</span></button></th>';
+}
+function c97Table(list) {
+  const shown = UI.c97.more ? list : list.slice(0, C97_LIMIT), t = todayStr();
+  return '<div class="t97-wrap"><table class="t97"><caption class="sr-only">רשימת הלקוחות</caption><thead><tr>' + c97Th('name', 'לקוח') + '<th>סוג</th><th>סטטוס</th>' + c97Th('value', 'שווי', 'n') + c97Th('ret', 'תשואה', 'n') + '<th class="n hide-sm">היום</th>' + c97Th('updated', 'עדכון אחרון') + '<th class="hide-sm" aria-label="מגמה"></th></tr></thead><tbody>' +
+    shown.map((x) => { const c = x.c, ser = valueSeriesOf(c).slice(-24).map((p) => p.value);
+      return '<tr data-act="open-client" data-id="' + esc(c.id) + '"><td class="t97-who"><button type="button" class="t97-name" data-act="open-client" data-id="' + esc(c.id) + '">' + h97Avatar(c, 'sm') + '<span class="t97-nm"><b>' + esc(c.name) + '</b>' + demoBadge(c) + '<span class="t97-sub" dir="auto">' + esc(c.email || c.phone || c.city || c.contact || '') + '</span></span></button></td>' +
+        '<td><span class="pill97 ' + (c.type === 'business' ? 'biz' : 'pri') + '">' + (c.type === 'business' ? 'עסקי' : 'פרטי') + '</span>' + (c.risk ? '<span class="t97-sub">' + esc(c.risk) + '</span>' : '') + '</td>' +
+        '<td>' + (x.group === 'intake' ? '<span class="st st-mid">בקליטה</span>' : statusChip(c.status)) + '</td>' +
+        '<td class="n num" dir="ltr">' + (x.value ? esc(Calc.fmtShekel(x.value)) : '<span class="muted">—</span>') + '</td>' +
+        '<td class="n">' + (x.ret != null ? '<bdi dir="ltr" class="' + (x.ret < 0 ? 'neg' : 'pos') + '">' + esc(Calc.fmtPct(x.ret)) + '</bdi>' : '<span class="muted">—</span>') + '</td>' +
+        '<td class="n hide-sm">' + (x.day != null ? '<bdi dir="ltr" class="' + (x.day < 0 ? 'neg' : 'pos') + '">' + esc(signedPct(x.day)) + '</bdi>' : '<span class="muted">—</span>') + '</td>' +
+        '<td><span class="t97-up">' + healthDot(x.health) + '<span>' + esc(x.updated ? Calc.relDay(x.updated, t) : 'אין שווי') + '</span></span></td>' +
+        '<td class="hide-sm t97-sp">' + (ser.length > 1 ? svgSpark(ser, { w: 88, h: 28 }) : '') + '</td></tr>'; }).join('') +
+    '</tbody></table></div>' +
+    '<div class="t97-foot"><span class="small muted">מציג ' + shown.length + ' מתוך ' + list.length + (list.length !== S.clients.length ? ' (מתוך ' + S.clients.length + ' בסך הכול)' : '') + '</span>' +
+    (list.length > shown.length ? '<button class="btn btn-sm btn-ghost" data-act="c97-more">הצגת כולם</button>' : '') + '</div>';
+}
+function c97ListHtml() {
+  if (!S.clients.length) return clientListHtml();
+  const rows = c97Filtered(c97Rows());
+  if (!rows.length) return '<p class="empty-sm">אין לקוחות שמתאימים לחיפוש ולסינון.</p>';
+  if (UI.c97.view === 'cards') return '<div class="client-grid">' + rows.map((x) => clientCard(x.c)).join('') + '</div>';
+  return c97Table(Calc.sortClientRows(rows, UI.c97.sort, UI.c97.dir));
+}
+function c97Kpis(rows) {
+  const t = todayStr(), days = h97Days(), act = rows.filter((x) => x.active), aum = totalAum();
+  const starts = act.map((x) => x.c.startDate || ''), newN = Calc.newSince(starts, t, days), dlt = Calc.seriesDelta(aumSeriesNow(days));
+  const valued = act.filter((x) => x.value > 0), avg = valued.length ? aum / valued.length : 0;
+  const rets = act.filter((x) => x.ret != null).map((x) => x.ret), avgRet = rets.length ? rets.reduce((s, r) => s + r, 0) / rets.length : null;
+  const need = rows.filter((x) => x.group !== 'out' && x.active && x.health !== 'ok'), alertN = need.filter((x) => x.health === 'alert').length;
+  return '<section class="k97-row" aria-label="מדדי הלקוחות">' +
+    k97({ label: 'לקוחות פעילים', ico: 'clients', color: 'violet', value: String(act.length), delta: newN ? h97Delta(newN, '+' + newN) : '', sub: rows.filter((x) => x.group === 'intake').length + ' בקליטה · ' + rows.filter((x) => x.group === 'leads').length + ' בתהליך', spark: Calc.countSeries(starts, t, days, 12) }) +
+    k97({ label: 'שווי כל התיקים', ico: 'trend', color: 'gold', value: esc(Calc.fmtShekel(aum)), delta: dlt ? h97Delta(dlt.pct) : '', sub: dlt ? 'מול ' + h97Lbl(1) : 'אין עדיין היסטוריית שווי', spark: aumSeriesNow(days).map((p) => p.value), nav: 'portfolio' }) +
+    k97({ label: 'תיק ממוצע', ico: 'wallet', color: 'teal', value: valued.length ? esc(Calc.fmtShekel(Calc.r2(avg))) : '—', delta: avgRet != null ? h97Delta(avgRet) : '', sub: avgRet != null ? 'תשואה ממוצעת מאז ההתחלה' : valued.length + ' תיקים עם שווי' }) +
+    k97({ label: 'דורשים עדכון', ico: 'alert', color: 'rose', value: String(need.length), tone: alertN ? 'warn' : '', sub: need.length ? (alertN ? alertN + ' דורשים טיפול · ' : '') + (need.length - alertN) + ' צריכים עדכון שווי או קשר' : 'כל התיקים מעודכנים' }) +
+    '</section>';
+}
+function c97Side(rows) {
+  const act = rows.filter((x) => x.group !== 'out'), by = {};
+  act.forEach((x) => { const k = x.c.risk || 'בלי רמת סיכון'; const o = by[k] = by[k] || { label: k, value: 0, n: 0 }; o.value += x.value || 0; o.n++; });
+  const risk = Calc.shareBars(Object.keys(by).map((k) => by[k]).sort((a, b) => b.value - a.value), 0);
+  const need = rows.filter((x) => x.active && x.health !== 'ok').sort((a, b) => (a.health === 'alert' ? 0 : 1) - (b.health === 'alert' ? 0 : 1)).slice(0, 6);
+  return '<aside class="c97-side"><section class="card g97"><div class="card-head"><div><h2>פילוח לפי רמת סיכון</h2><p>שווי ומספר תיקים</p></div></div>' +
+    (risk.length ? '<ul class="bar97">' + risk.map((b, i) => '<li><span class="bar97-top"><span class="bar97-k">' + esc(b.label) + ' <span class="muted small">· ' + b.n + '</span></span><span class="bar97-v num" dir="ltr">' + esc(compact(b.value)) + '</span><span class="bar97-p num" dir="ltr">' + Math.round(b.share * 100) + '%</span></span><span class="bar97-track" aria-hidden="true"><i class="b' + (i % 4) + '" style="width:' + Math.max(3, Math.round(b.width * 100)) + '%"></i></span></li>').join('') + '</ul>' : '<p class="empty-sm">אין עדיין תיקים עם שווי.</p>') + '</section>' +
+    '<section class="card g97"><div class="card-head"><div><h2>דורשים עדכון</h2><p>לפי הנקודה בכרטיס: צהובה = עדכון, אדומה = טיפול</p></div></div>' +
+    (need.length ? '<ul class="ac97-list">' + need.map((x) => '<li><button type="button" class="ac97-row" data-act="open-client" data-id="' + esc(x.id) + '">' + h97Avatar(x.c, 'sm') + '<span class="ac97-main"><span class="ac97-t"><b>' + esc(x.name) + '</b></span><span class="ac97-s">' + esc(HEALTH_LABEL[x.health]) + (x.updated ? ' · שווי אחרון ' + fmtDot(x.updated) : ' · אין שווי') + '</span></span>' + healthDot(x.health) + '</button></li>').join('') + '</ul>' : '<p class="empty-sm">כל התיקים הפעילים מעודכנים.</p>') + '</section></aside>';
+}
+function viewClients97() {
+  const rows = c97Rows(), groups = Calc.CLIENT_GROUPS.map((g) => [g[0], g[1] + ' ' + rows.filter((x) => Calc.inGroup(x.group, g[0])).length]);
+  const types = [['all', 'כל הסוגים'], ['private', 'פרטיים'], ['business', 'עסקיים']];
+  return '<div class="v97">' + pageHead('לקוחות', 'מי הלקוחות שלך, כמה שווים התיקים ומי צריך עדכון', h97RangeSel() + '<button class="btn btn-gold" data-act="intake-new">' + icon('users') + 'קליטת לקוח חדש</button><button class="btn" data-act="new-client">' + icon('plus') + 'לקוח חדש</button><button class="btn btn-ghost" data-act="export-xlsx">' + icon('sheet') + 'ייצוא לאקסל</button>') +
+    c97Kpis(rows) +
+    '<div class="c97-grid"><section class="card g97 c97-main" aria-label="כל הלקוחות"><div class="tb97">' +
+      '<div class="field srch97"><label class="sr-only" for="clientSearch">חיפוש לקוח</label>' + icon('search') + '<input class="input" id="clientSearch" type="search" placeholder="חיפוש לפי שם, מייל, טלפון, עיר…" value="' + esc(UI.clientSearch) + '" autocomplete="off"></div>' +
+      h97Seg('c97-group', UI.c97.group, groups, 'קבוצת לקוחות') +
+      '<div class="tb97-r">' + h97Seg('client-type', UI.clientType, types, 'סוג לקוח') + h97Seg('c97-view', UI.c97.view, [['table', 'טבלה'], ['cards', 'כרטיסים']], 'תצוגה') + '</div></div>' +
+      '<div id="clientList">' + c97ListHtml() + '</div></section>' + c97Side(rows) + '</div></div>';
+}
+
+/* ---------------- wiring ---------------- */
+// the existing search handler (actions.js) redraws #clientList with the v1 cards; this one runs after it and draws the v9.7 list
+document.addEventListener('input', (e) => {
+  const el = e.target;
+  if (el && el.id === 'clientSearch' && UI.route === 'clients' && VIEWS.clients === viewClients97) { const l = $('#clientList'); if (l) l.innerHTML = c97ListHtml(); }
+});
+document.addEventListener('change', (e) => {
+  const el = e.target;
+  if (el && el.id === 'h97range') { S.settings = Object.assign({}, S.settings, { homeRange: Calc.homeRange(el.value) }); Storage.putSettings(); render(); }
+});
+if (!PortalMode.on) {
+  // no search or group from an earlier session hides clients: the v1 status filter does not apply to the v9.7 list
+  UI.clientStatus = '';
+  Object.assign(VIEWS, { dashboard: viewDashboard97, clients: viewClients97 });
+}
+Object.assign(actions, {
+  'h97-chart': (el) => { UI.homeChart = el.dataset.v === 'money' ? 'money' : 'value'; render(); },
+  'c97-group': (el) => { UI.c97.group = Calc.CLIENT_GROUPS.some((g) => g[0] === el.dataset.v) ? el.dataset.v : 'all'; UI.c97.more = false; render(); },
+  'c97-view': (el) => { UI.c97.view = el.dataset.v === 'cards' ? 'cards' : 'table'; render(); },
+  'c97-sort': (el) => { const k = el.dataset.v; if (UI.c97.sort === k) UI.c97.dir = UI.c97.dir === 'asc' ? 'desc' : 'asc'; else { UI.c97.sort = k; UI.c97.dir = k === 'name' ? 'asc' : 'desc'; } render(); },
+  'c97-more': () => { UI.c97.more = true; const l = $('#clientList'); if (l) l.innerHTML = c97ListHtml(); else render(); }
+});
+Object.assign(window.ioApp, { v97: { viewDashboard97, viewClients97, c97Rows, c97Filtered, c97ListHtml, h97Cut } });
 
 }
