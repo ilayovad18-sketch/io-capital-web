@@ -1,5 +1,5 @@
-/* IO Capital PWA 476df05018 */
-(typeof globalThis !== "undefined" ? globalThis : window).IOP = Object.assign((typeof globalThis !== "undefined" ? globalThis : window).IOP || {}, { BUILD: "476df05018" });
+/* IO Capital PWA 5ecf7fa45a */
+(typeof globalThis !== "undefined" ? globalThis : window).IOP = Object.assign((typeof globalThis !== "undefined" ? globalThis : window).IOP || {}, { BUILD: "5ecf7fa45a" });
 /* ---- backend/supabase/functions/_shared (bundled) ---- */
 (function (G) {
 "use strict";
@@ -2285,7 +2285,31 @@ const out = {};
     '.pwa-card{background:rgba(13,31,67,.9);border-color:rgba(201,162,74,.26);box-shadow:inset 0 1px 0 rgba(255,255,255,.04),0 24px 60px rgba(1,5,18,.45)}',
     '.pwa-brand img{box-shadow:0 0 0 1px rgba(227,200,134,.32),0 8px 24px rgba(201,162,74,.16)}.pwa-brand h1,.pwa-splash h1{color:#E3C886;font-weight:600;letter-spacing:.01em}',
     '.pwa-splash{min-height:72vh}.pwa-splash img{width:128px;height:128px;border-radius:30px;box-shadow:0 0 0 1px rgba(227,200,134,.32),0 20px 64px rgba(201,162,74,.22)}',
-    '.pwa-in:focus,.pwa-btn:focus-visible,.pwa-link:focus-visible{outline:2px solid #E3C886;outline-offset:2px}'
+    '.pwa-in:focus,.pwa-btn:focus-visible,.pwa-link:focus-visible{outline:2px solid #E3C886;outline-offset:2px}',
+    // v9.8 login: a soft raised card, a big ring that holds the IO logo (fills while opening), a rounded password field with a round arrow, and Face ID
+    '.pwa-card.lg98c{max-width:400px;margin-top:4vh;padding:30px 22px 22px;border-radius:30px;background:linear-gradient(160deg,#13295A 0%,#0C1D42 100%);border:1px solid rgba(227,200,134,.16);box-shadow:-10px -10px 26px rgba(40,72,140,.18),14px 18px 40px rgba(1,6,20,.6),inset 0 1px 0 rgba(255,255,255,.05)}',
+    '.lg98{display:flex;flex-direction:column;align-items:center;text-align:center}',
+    '.lg98-ring{position:relative;width:176px;height:176px;border-radius:50%;display:grid;place-items:center;margin:4px auto 18px;padding:0;border:0;color:inherit;font:inherit;background:linear-gradient(145deg,#0E2149,#15306A);box-shadow:-9px -9px 22px rgba(46,82,156,.22),12px 14px 30px rgba(1,6,20,.62)}',
+    'button.lg98-ring{cursor:pointer}button.lg98-ring:focus-visible{outline:2px solid #E3C886;outline-offset:4px}',
+    '.lg98-ring svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}.lg98-ring .tr{fill:none;stroke:rgba(227,200,134,.12);stroke-width:7}',
+    '.lg98-ring .ar{fill:none;stroke:url(#lg98g);stroke-width:7;stroke-linecap:round;stroke-dasharray:502;stroke-dashoffset:452;transition:stroke-dashoffset .9s ease}',
+    '.lg98-ring.on .ar{stroke-dashoffset:0}.lg98-ring.spin .ar{stroke-dashoffset:330;animation:lg98s 1.1s linear infinite;transform-origin:50% 50%}@keyframes lg98s{to{transform:rotate(360deg)}}',
+    '.lg98-in-ring{width:118px;height:118px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#173576,#0A1938);box-shadow:inset 6px 6px 14px rgba(1,6,20,.7),inset -5px -5px 12px rgba(46,82,156,.25)}',
+    '.lg98-in-ring img{width:84px;height:84px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 1px rgba(227,200,134,.35),0 6px 22px rgba(201,162,74,.25)}',
+    '.lg98-ok{position:absolute;inset-block-end:10px;inset-inline-end:14px;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#3FB984;color:#06240F;box-shadow:0 4px 12px rgba(0,0,0,.35)}',
+    '.lg98-fid-badge{position:absolute;inset-block-end:8px;inset-inline-end:10px;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#A88534,#E3C77A);color:#1A1405;box-shadow:0 4px 12px rgba(0,0,0,.4)}',
+    '.lg98 h1{margin:0;font-size:27px;font-weight:700;color:#F7F5EF;letter-spacing:.01em}.lg98-sub{margin:6px 0 20px!important;color:#B9C2D6!important;font-size:15px!important}.lg98-sub b{color:#E3C886;font-weight:600}',
+    '.lg98 form{width:100%;text-align:right}.lg98 .pwa-note,.lg98 > p{text-align:right;width:100%}',
+    '.lg98-field{position:relative;display:flex;align-items:center;width:100%;border-radius:999px;background:#0A1A3D;box-shadow:inset 5px 5px 12px rgba(1,6,20,.7),inset -4px -4px 10px rgba(46,82,156,.2);padding:5px;padding-inline-start:6px;margin-top:6px}',
+    '.lg98-field .pwa-in{flex:1;min-width:0;border:0;background:transparent;border-radius:999px;padding-inline:16px;min-height:50px;box-shadow:none}.lg98-field .pwa-in:focus{outline:0}.lg98-field:focus-within{outline:2px solid #E3C886;outline-offset:2px}',
+    '.lg98-go{flex:none;width:50px;height:50px;border-radius:50%;border:0;display:grid;place-items:center;cursor:pointer;background:linear-gradient(135deg,#A88534 0%,#E3C77A 55%,#C9A24A 100%);color:#1A1405;box-shadow:0 6px 16px rgba(201,162,74,.3)}.lg98-go:focus-visible{outline:2px solid #F7F5EF;outline-offset:2px}',
+    '.lg98-go svg{width:22px;height:22px}.pwa-ov .lg98-go svg{transform:scaleX(-1)}',
+    '.lg98 .pwa-ov label,.lg98 label{margin:12px 4px 4px}.lg98 .pwa-row{justify-content:flex-start;margin-top:6px}',
+    '.lg98-or{display:flex;align-items:center;gap:10px;width:100%;margin:16px 0 2px;color:#8F9AB4;font-size:13px}.lg98-or::before,.lg98-or::after{content:"";flex:1;height:1px;background:rgba(227,200,134,.18)}',
+    '.pwa-btn.lg98-fid{gap:10px;border-radius:999px;background:linear-gradient(145deg,#112657,#0B1C44);border-color:rgba(227,200,134,.35);box-shadow:-5px -5px 14px rgba(46,82,156,.16),7px 8px 18px rgba(1,6,20,.5)}.lg98-fid svg{width:24px;height:24px}',
+    '.lg98-dots{display:flex;gap:6px;justify-content:center;margin:14px 0 0}.lg98-dots i{width:7px;height:7px;border-radius:50%;background:rgba(227,200,134,.25)}.lg98-dots i.on{width:20px;border-radius:5px;background:#E3C886}',
+    '.lg98 .pwa-link{display:block;margin:6px auto 0;text-decoration:none;color:#B9C2D6}.lg98 .pwa-link:hover{color:#E3C886}',
+    '@media (prefers-reduced-motion:reduce){.lg98-ring .ar{transition:none}.lg98-ring.spin .ar{animation:none}}'
   ].join('\n');
 
   // prices: alpha-engine by default (free, no key); Finnhub / Twelve Data with the owner's own key, kept on this phone only
@@ -2435,24 +2459,41 @@ const out = {};
       '<div class="btn-row"><button type="button" class="btn btn-danger" data-pwa="wipe-open">מחיקת כל הנתונים…</button></div></section>';
   }
 
+  // v9.8 login: the ring with the IO logo. state: '' (resting), 'spin' (opening), 'on' (open, with a check); tap: a button that opens with Face ID
+  const FACE_ID = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M9 9.5v1M15 9.5v1M12 9.5v3.5h-1M9.5 16c1.5 1.2 3.5 1.2 5 0"/></svg>';
+  const ARROW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+  const ring = (state, tap) => {
+    const inner = '<svg viewBox="0 0 176 176" aria-hidden="true"><defs><linearGradient id="lg98g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#A88534"/><stop offset=".55" stop-color="#E3C77A"/><stop offset="1" stop-color="#C9A24A"/></linearGradient></defs><circle class="tr" cx="88" cy="88" r="80"/><circle class="ar" cx="88" cy="88" r="80"/></svg>' +
+      '<span class="lg98-in-ring"><img src="icons/icon-180.png" alt="IO Capital" width="84" height="84"></span>' +
+      (state === 'on' ? '<span class="lg98-ok" aria-hidden="true">✓</span>' : tap ? '<span class="lg98-fid-badge" aria-hidden="true">' + FACE_ID + '</span>' : '');
+    const cls = 'lg98-ring' + (state ? ' ' + state : '');
+    return tap ? '<button type="button" class="' + cls + '" data-pwa="passkey-unlock" aria-label="פתיחה עם Face ID">' + inner + '</button>' : '<div class="' + cls + '">' + inner + '</div>';
+  };
+  const login = (state, title, sub, body, tap) => '<div class="lg98">' + ring(state, tap) + '<h1 id="pwaTitle">' + esc(title) + '</h1>' + (sub ? '<p class="lg98-sub">' + sub + '</p>' : '') + body + '</div>';
   const brand = (title) => '<div class="pwa-brand"><img src="icons/icon-180.png" alt="" width="64" height="64"><div><h1 id="pwaTitle">IO Capital</h1><div class="pwa-tag">PLAN • INVEST • GROW</div></div></div>' + (title ? '<h2>' + esc(title) + '</h2>' : '');
   const SCREENS = {
     loading: () => '<div class="pwa-splash"><img src="icons/icon-180.png" alt="" width="112" height="112"><h1 id="pwaTitle">IO Capital</h1><div class="pwa-tag">PLAN • INVEST • GROW</div><div class="pwa-dots" role="status" aria-label="טוען"><i></i><i></i><i></i></div></div>',
-    busy: (o) => brand('') + '<p role="status">' + esc(o.text || 'רגע…') + '</p>',
-    setup: (o) => brand('ברוכים הבאים') +
-      '<p>הנתונים של האפליקציה יישמרו <b>מוצפנים בטלפון הזה בלבד</b>. בחרו סיסמה – רק איתה אפשר לפתוח אותם.</p>' +
+    busy: (o) => login(o.done ? 'on' : 'spin', 'IO Capital', '<span role="status">' + esc(o.text || 'רגע…') + '</span>', ''),
+    setup: (o) => login('', 'ברוכים הבאים', '<b>IO Capital</b> · יוצרים כניסה מאובטחת', '<p>הנתונים של האפליקציה יישמרו <b>מוצפנים בטלפון הזה בלבד</b>. בחרו סיסמה – רק איתה אפשר לפתוח אותם.</p>' +
       '<div class="pwa-note">אין שחזור לסיסמה. אם תשכחו אותה, הדרך היחידה חזרה היא מחיקה ושחזור מגיבוי JSON.</div>' +
       '<form data-pwa-form="setup" novalidate><label for="pwaP1">סיסמה (8 תווים לפחות)</label><input class="pwa-in" type="password" id="pwaP1" autocomplete="new-password" required>' +
       '<label for="pwaP2">הסיסמה שוב</label><input class="pwa-in" type="password" id="pwaP2" autocomplete="new-password" required>' +
       '<label class="pwa-row"><input type="checkbox" id="pwaShow"> הצגת הסיסמה</label>' +
       (o.err ? '<div class="pwa-err" role="alert">' + esc(o.err) + '</div>' : '') +
-      '<button class="pwa-btn gold" type="submit">יצירת כספת והמשך</button></form>',
-    unlock: (o) => brand('האפליקציה נעולה') +
-      '<form data-pwa-form="unlock" novalidate><label for="pwaPass">סיסמה</label><input class="pwa-in" type="password" id="pwaPass" autocomplete="current-password" required>' +
+      '<button class="pwa-btn gold" type="submit">יצירת כספת והמשך</button></form>' + '<div class="lg98-dots" aria-hidden="true"><i class="on"></i><i></i><i></i></div>'),
+    unlock: (o) => login('', 'ברוך שובך', '<b>IO Capital</b> · כניסה למרחב שלך',
+      '<form data-pwa-form="unlock" novalidate><label for="pwaPass">סיסמה</label>' +
+      '<div class="lg98-field"><input class="pwa-in" type="password" id="pwaPass" autocomplete="current-password" placeholder="הסיסמה שלך" required>' +
+      '<button class="lg98-go" type="submit" aria-label="פתיחה">' + ARROW + '</button></div>' +
       (o.err ? '<div class="pwa-err" role="alert">' + esc(o.err) + '</div>' : '') +
-      '<button class="pwa-btn gold" type="submit">פתיחה</button></form>' +
-      (o.passkey ? '<button class="pwa-btn" type="button" data-pwa="passkey-unlock">פתיחה עם Face ID / טביעת אצבע</button>' : '') +
-      '<button class="pwa-link" type="button" data-pwa="forgot">שכחתי את הסיסמה</button>',
+      (!o.passkey && o.pkCan ? '<label class="pwa-row"><input type="checkbox" id="pwaPkWant" checked> להפעיל Face ID אחרי הכניסה</label>' : '') + '</form>' +
+      (o.passkey ? '<div class="lg98-or">או</div><button class="pwa-btn lg98-fid" type="button" data-pwa="passkey-unlock">' + FACE_ID + '<span>כניסה עם Face ID</span></button>' : '') +
+      '<button class="pwa-link" type="button" data-pwa="forgot">שכחתי את הסיסמה</button>', !!o.passkey),
+    // v9.8: right after a passphrase unlock, one tap sets up Face ID for the next time (the tap is needed for WebAuthn)
+    pkoffer: (o) => login('on', 'להפעיל Face ID?', 'בפעם הבאה נכנסים במבט, בלי להקליד סיסמה.',
+      (o.err ? '<div class="pwa-err" role="alert">' + esc(o.err) + '</div>' : '') +
+      '<button class="pwa-btn gold lg98-fid" type="button" data-pwa="pk-offer-yes">' + FACE_ID + '<span>הפעלת Face ID</span></button>' +
+      '<button class="pwa-link" type="button" data-pwa="pk-offer-no">לא עכשיו</button>'),
     // Supabase mode, after the vault opened, when the saved sign-in no longer works
     sbsignin: (o) => brand('כניסה ל־Supabase') +
       '<p>הנתונים נשמרים בפרויקט Supabase שלך. כדי להמשיך, נכנסים עם המייל והסיסמה של חשבון הבעלים.</p>' +
@@ -2482,7 +2523,8 @@ const out = {};
     restored: (o) => brand('הנתונים הועברו') + '<p>' + esc(o.text || '') + '</p><button class="pwa-btn gold" type="button" data-pwa="restore-skip">המשך לאפליקציה</button>'
   };
 
-  IOP.UI = { esc, CSS, settingsHtmlFor, SCREENS, IDLE_CHOICES, IDLE_DEFAULT, hhmm, stamp, reportHtml, dataHtml, pricesHtml, passkeyHtml, installHtml };
+  const LOGIN_SCREENS = ['unlock', 'setup', 'busy', 'pkoffer'];
+  IOP.UI = { esc, CSS, LOGIN_SCREENS, settingsHtmlFor, SCREENS, IDLE_CHOICES, IDLE_DEFAULT, hhmm, stamp, reportHtml, dataHtml, pricesHtml, passkeyHtml, installHtml };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
 /* ---- shim.js ---- */
@@ -2598,17 +2640,18 @@ const out = {};
   let screen = '', screenOpts = {};
   function show(name, opts) {
     screen = name; screenOpts = opts || {};
+    if (name === 'unlock') screenOpts.pkCan = !!passkey && pkSupported && !pkEnrolled;
     let ov = $('#pwa-lock');
     if (!ov) { ov = doc.createElement('div'); ov.id = 'pwa-lock'; ov.className = 'pwa-ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-labelledby', 'pwaTitle'); doc.body.appendChild(ov); }
     ov.hidden = false;
-    ov.innerHTML = '<div class="pwa-card">' + UI.SCREENS[name](screenOpts) + '</div>';
+    ov.innerHTML = '<div class="pwa-card' + ((UI.LOGIN_SCREENS || []).indexOf(name) >= 0 ? ' lg98c' : '') + '">' + UI.SCREENS[name](screenOpts) + '</div>';
     const f = ov.querySelector('input:not([type=checkbox]):not([type=file])'); if (f) setTimeout(() => f.focus(), 30);
     const main = $('#main'); if (main) main.setAttribute('aria-hidden', 'true');
   }
   function hide() { const ov = $('#pwa-lock'); if (ov) { ov.hidden = true; ov.innerHTML = ''; } screen = ''; const main = $('#main'); if (main) main.removeAttribute('aria-hidden'); }
 
   /* ---------- the app ---------- */
-  let booted = false, firstRun = false, restoreText = '', pkEnrolled = false;
+  let booted = false, firstRun = false, restoreText = '', pkEnrolled = false, pkHeld = '';
   // after the vault opened: in Supabase mode, sign in again with the saved (encrypted) refresh token, else ask for a code
   async function openData() {
     if (!sbConfigured()) { loadApp(); return; }
@@ -2756,10 +2799,12 @@ const out = {};
       if (passkey) passkey.available().then((ok) => { pkSupported = ok; }, () => {});
       loadApp();
     } else if (kind === 'unlock') {
-      const p = $('#pwaPass').value;
+      const p = $('#pwaPass').value, wantPk = !!($('#pwaPkWant') || {}).checked;
       if (!p) { show('unlock', { err: 'הקלידו את הסיסמה.', passkey: pkEnrolled }); return; }
       show('busy', { text: 'פותח…' });
       try { await vault.unlock(p); } catch (err) { show('unlock', { err: err.message || 'הפתיחה נכשלה', passkey: pkEnrolled }); return; }
+      // v9.8: Face ID offered on the login screen; set up with one more tap, holding the passphrase only until then
+      if (wantPk && passkey && pkSupported && !pkEnrolled) { pkHeld = p; show('pkoffer', {}); return; }
       openData();
     } else if (kind === 'sb-signin') {
       const email = String(($('#pwaSbE') || {}).value || '').trim(), code = String(($('#pwaSbC') || {}).value || '').trim();
@@ -2982,6 +3027,15 @@ const out = {};
       catch (e) { pkMsg = e.code === 'declined' ? 'בוטל' : (e.message || 'ההגדרה נכשלה'); }
       rerenderSettings();
     },
+    'pk-offer-yes': async () => {
+      const p = pkHeld; pkHeld = '';
+      if (!p) { openData(); return; }
+      show('busy', { text: 'מגדיר Face ID…' });
+      try { await passkey.enroll(p, 'IO Capital'); pkEnrolled = true; toast('Face ID מוגדר. בפעם הבאה נכנסים במבט.'); }
+      catch (e) { toast(e.code === 'declined' ? 'Face ID לא הוגדר. אפשר בהגדרות.' : (e.message || 'ההגדרה נכשלה')); }
+      openData();
+    },
+    'pk-offer-no': () => { pkHeld = ''; openData(); },
     'passkey-remove': async () => { await passkey.remove(); pkEnrolled = false; pkMsg = 'הוסר'; rerenderSettings(); },
     'passkey-unlock': async () => {
       show('busy', { text: 'פותח עם Face ID…' });

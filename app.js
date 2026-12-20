@@ -1956,7 +1956,8 @@ Object.assign(Calc, (() => {
   // o: { live, manual: { value, date } | null, fallback } -> { mode, value, date }
   function valueNow(o) {
     const x = o || {}, lv = x.live;
-    if (lv && lv.complete && num(lv.value) > 0) return { mode: 'live', value: r2(num(lv.value)), date: lv.asOf };
+    // v9.8: x.partial = the holdings cover only part of the portfolio (Calc.holdingsPartial): the latest valuation wins
+    if (lv && lv.complete && num(lv.value) > 0 && !x.partial) return { mode: 'live', value: r2(num(lv.value)), date: lv.asOf };
     if (x.manual && num(x.manual.value) > 0) return { mode: 'manual', value: r2(num(x.manual.value)), date: str(x.manual.date) };
     const f = num(x.fallback);
     return f > 0 ? { mode: 'stored', value: r2(f), date: '' } : { mode: 'none', value: 0, date: '' };
@@ -3876,7 +3877,30 @@ Object.assign(Calc, (() => {
     return list.map((x) => Object.assign({}, x, { share: tot > 0 ? n0(x.value) / tot : 0, width: max > 0 ? n0(x.value) / max : 0 }));
   }
 
-  return { HOME_RANGES, homeRange, homeRangeLabel, seriesDelta, seriesPeak, countSeries, newSince, todayProgress, relDay,
+  // v9.8: holdings that cover only part of the portfolio, so their value must not replace the latest valuation.
+  // o: { hasHoldings, holdingsValue (ILS, cash not included), cashRaw (the client's cash as stored, may be negative),
+  //      manualValue (latest valuation), flowsSince (net deposits after it) }
+  // -> '' (the holdings can be trusted) | 'cash' (negative cash: trades were paid from money that was never recorded in the app)
+  //    | 'low' (holdings + cash under 60% of the latest valuation plus the net deposits since: part of the portfolio is not entered)
+  function holdingsPartial(o) {
+    const x = o || {};
+    if (!x.hasHoldings) return '';
+    if (n0(x.cashRaw) < -0.5) return 'cash';
+    const man = n0(x.manualValue), exp = man + n0(x.flowsSince);
+    if (man > 0 && exp > 0 && n0(x.holdingsValue) + Math.max(0, n0(x.cashRaw)) < 0.6 * exp) return 'low';
+    return '';
+  }
+  // the client screen's chart range: points from `days` back (null = all), keeping the last point before the range as its start
+  const CLIENT_RANGES = [['30', 'חודש'], ['90', '3 חודשים'], ['180', 'חצי שנה'], ['365', 'שנה'], ['all', 'הכול']];
+  function rangePoints(points, today, key) {
+    const ps = (points || []).filter((p) => p && isDay(p.date) && n0(p.value) > 0);
+    if (key === 'all' || !isDay(today)) return ps;
+    const days = +key > 0 ? +key : 90, from = addD(today, -days);
+    const inR = ps.filter((p) => p.date >= from), before = ps.filter((p) => p.date < from);
+    return before.length ? [{ date: from, value: n0(before[before.length - 1].value) }].concat(inR) : inR;
+  }
+
+  return { holdingsPartial, CLIENT_RANGES, rangePoints, HOME_RANGES, homeRange, homeRangeLabel, seriesDelta, seriesPeak, countSeries, newSince, todayProgress, relDay,
     CLIENT_GROUPS, clientGroup, inGroup, sortClientRows, shareBars };
 })());
 // CALC-END
@@ -4293,7 +4317,17 @@ const statusChip = (s) => '<span class="st ' + statusClass(s) + '">' + esc(s) + 
 const fx = () => { const o = {}; Object.keys(S.settings.fx || {}).forEach((k) => { const v = Calc.num(S.settings.fx[k]); if (v > 0) o[k] = v; }); return o; };
 const holdingsOf = (cid) => S.holdings.filter((h) => h.clientId === cid);
 const flowsOf = (cid) => S.flows.filter((f) => f.clientId === cid).sort((a, b) => String(a.date).localeCompare(String(b.date)));
-const aumOf = (c) => Calc.clientAum(c, S.holdings, fx(), S.valuations);
+// v9.8: holdings that cover only part of the portfolio (negative cash, or far below the latest valuation) do not replace it
+const aumOf = (c) => { const v = Calc.clientAum(c, S.holdings, fx(), S.valuations); const p = partialOf(c, v); return p ? p.value : v; };
+// -> { reason: 'cash' | 'low', value and date of the latest valuation, holdingsValue } or null
+function partialOf(c, holdingsValue) {
+  if (!c || !holdingsOf(c.id).length) return null;
+  const man = latestValuationOf(c);
+  if (!man || !(Calc.num(man.value) > 0)) return null;
+  const fl = flowsOf(c.id).filter((f) => String(f.date) > String(man.date)).reduce((s, f) => s + (f.type === 'withdrawal' || f.kind === 'withdrawal' ? -1 : 1) * Math.abs(Calc.num(f.amount)), 0);
+  const reason = Calc.holdingsPartial({ hasHoldings: true, holdingsValue, cashRaw: Calc.num(c.cash), manualValue: Calc.num(man.value), flowsSince: fl });
+  return reason ? { reason, value: Calc.r2(Calc.num(man.value)), date: String(man.date), holdingsValue: Calc.r2(holdingsValue) } : null;
+}
 const effClient = (c) => Object.assign({}, c, { portfolioValue: aumOf(c) });
 const firstNameOf = (c) => { const p = c.type === 'business' ? (c.contact || c.name) : c.name; return String(p || '').trim().split(/\s+/)[0] || ''; };
 const reportStartOf = (c) => String(c.reportStartDate || c.startDate || (flowsOf(c.id)[0] || {}).date || c.createdAt || todayStr()).slice(0, 10);
@@ -4304,7 +4338,8 @@ const latestValuationOf = (c) => Calc.latestValuation(c, S.valuations);
 // report card (since-start, simple): initial investment, else holdings cost, else (no holdings) the first manual valuation, else the manual value
 function reportOf(c) {
   const hs = holdingsOf(c.id);
-  const value = aumOf(c);
+  // v9.8: the same value every screen shows (live closing prices when they cover the portfolio, else the latest valuation)
+  const value = typeof aumNow === 'function' ? aumNow(c) : aumOf(c);
   const costBasis = Calc.r2(hs.reduce((s, h) => s + (Calc.holdingCalc(h, fx()).costILS || 0), 0));
   const hasInit = c.initialInvestment !== '' && c.initialInvestment != null && Calc.num(c.initialInvestment) > 0;
   const vals = valuationsOf(c.id).filter((v) => Calc.num(v.value) > 0 && /^\d{4}-\d{2}-\d{2}$/.test(String(v.date)));
@@ -9420,8 +9455,10 @@ const maxPriceAge = () => { const n = Calc.num(S.settings.priceMaxAgeDays); retu
 const liveOf = (c) => Calc.liveValue({ client: c, holdings: S.holdings, book: priceBookNow(), fx: fx(), today: todayStr(), maxAgeDays: maxPriceAge() });
 function valueNowOf(c) {
   const lv = liveOf(c), man = latestValuationOf(c);
-  const v = Calc.valueNow({ live: lv, manual: man ? { value: man.value, date: man.date } : null, fallback: aumOf(c) });
-  return Object.assign(v, { live: lv });
+  // v9.8: live closing prices count only when the holdings are the whole portfolio
+  const part = partialOf(c, lv.complete ? lv.holdingsValue : Calc.clientAum(Object.assign({}, c, { id: c.id }), S.holdings, fx(), []));
+  const v = Calc.valueNow({ live: lv, manual: man ? { value: man.value, date: man.date } : null, fallback: aumOf(c), partial: !!part });
+  return Object.assign(v, { live: lv, partial: part });
 }
 const aumNow = (c) => { const v = valueNowOf(c); return v.value > 0 ? v.value : aumOf(c); };
 // profit since start, on the value the screens show
@@ -13005,5 +13042,184 @@ Object.assign(actions, {
   'c97-more': () => { UI.c97.more = true; const l = $('#clientList'); if (l) l.innerHTML = c97ListHtml(); else render(); }
 });
 Object.assign(window.ioApp, { v97: { viewDashboard97, viewClients97, c97Rows, c97Filtered, c97ListHtml, h97Cut } });
+
+/* ================= v9.8: the client screen, redesigned ================= */
+// The overview tab is a new page: the client's value in a large chart with ranges, four KPI cards, the holdings with their
+// weight and a ring of the split, reports to the client, attention and activity, then the details. Every other tab keeps its
+// v9.6 content. The wall of buttons became one small side button that opens a wheel of the client's actions; each is an existing action,
+// so nothing new writes or sends. Value rule (v9.8, core.js partialOf / Calc.holdingsPartial): holdings that cover only part of
+// the portfolio do not replace the latest valuation, and the screen says so with the two numbers.
+UI.c98 = UI.c98 || { range: '365' };
+const c98Btn = (act, label, ico, data, cls) => '<button type="button" class="btn' + (cls ? ' ' + cls : '') + '" data-act="' + act + '"' + Object.keys(data || {}).map((k) => ' data-' + k + '="' + esc(data[k]) + '"').join('') + '>' + icon(ico) + esc(label) + '</button>';
+const c98Sym = (s) => esc(String(s || '?').replace(/\..*$/, '').slice(0, 4));
+
+/* ---- hero: who and the status; the actions are behind the small side button (the wheel) ---- */
+function c98Hero(c) {
+  const h = healthOf(c);
+  return '<section class="cl98-hero"><div class="cl98-id">' + '<span class="avatar lg' + (c.type === 'business' ? ' biz' : '') + '" aria-hidden="true">' + esc(initials(c.name)) + '</span>' +
+    '<div class="cl98-nm"><h1 tabindex="-1">' + esc(c.name) + demoBadge(c) + '</h1><div class="row-meta"><span class="pill97 ' + (c.type === 'business' ? 'biz' : 'pri') + '">' + (c.type === 'business' ? 'עסקי' : 'פרטי') + '</span>' + statusChip(c.status) +
+    '<span class="t97-up">' + healthDot(h) + '<span>' + esc(HEALTH_LABEL[h]) + '</span></span>' + (c.risk ? '<span class="small muted">סיכון ' + esc(c.risk) + '</span>' : '') +
+    (c.phone ? '<span dir="ltr" class="small muted">' + esc(c.phone) + '</span>' : '') + (c.email ? '<span dir="ltr" class="small muted">' + esc(c.email) + '</span>' : '') + '</div>' + waLastLine93(c) + '</div></div>' +
+    '</section>' +
+    '<button type="button" class="fab98" data-act="c98-menu" data-id="' + esc(c.id) + '" aria-haspopup="dialog" aria-label="פעולות ללקוח">' + icon('settings') + '<span>פעולות</span></button><div id="draftResult-' + esc(c.id) + '" class="dr98"></div>';
+}
+
+/* ---- the actions wheel: a small button on the side opens a wheel you spin and tap; every action of the client, grouped ---- */
+const C98_GROUPS = ['תיק', 'דיווח', 'קשר', 'פגישות', 'ניהול'];
+function c98MenuBody(c) {
+  const lv = liveOf(c);
+  const it = (g, act, label, ico, data, sub) => '<button type="button" class="wh98-i" data-close data-g="' + g + '" data-act="' + act + '"' + Object.keys(data || {}).map((k) => ' data-' + k + '="' + esc(data[k]) + '"').join('') + '><span class="m98-ico" aria-hidden="true">' + icon(ico) + '</span><span class="m98-t"><b>' + esc(label) + '</b>' + (sub ? '<span>' + esc(sub) + '</span>' : '') + '</span></button>';
+  const go = (g, route, label, ico, sub) => it(g, 'v8-go', label, ico, { v: route, id: c.id }, sub);
+  const items = [
+    it(0, 'v8-trade', 'רישום עסקה', 'trend', { id: c.id }, 'קנייה או מכירה, מעדכן אחזקה ומזומן'), it(0, 'v8-cash', 'הפקדה או משיכה', 'wallet', { id: c.id, v: 'deposit' }, 'כסף שנכנס או יצא מהתיק'), it(0, 'new-holding', 'אחזקה חדשה', 'plus', { id: c.id }), it(0, 'new-flow', 'תנועה', 'flow', { id: c.id }, 'רישום ידני של הפקדה או משיכה'), it(0, 'new-valuation', 'עדכון שווי', 'refresh', { id: c.id }, 'השווי של כל התיק בתאריך')]
+    .concat(lv.complete ? [it(0, 'live-save', 'שמירת השווי לפי המחירים', 'check', { id: c.id })] : [])
+    .concat([go(0, 'portfolio', 'פוזיציות', 'trend'), go(0, 'perf', 'ביצועים', 'report', 'TWR, MWR ומדד השוואה'), go(0, 'rebalance', 'איזון', 'finance'), go(0, 'goals', 'יעדים', 'sparkle'), go(0, 'tax', 'מס', 'finance'),
+      it(1, 'su-open', 'עדכון סטטוס', 'send', { id: c.id }, 'נוסח לאישור לפני שליחה'), it(1, 'wa93', 'דוח חודשי בוואטסאפ', 'chat', { type: 'monthly', id: c.id }), it(1, 'report-send', 'שליחת דוח במייל', 'mail', { id: c.id }, 'עריכה ואישור לפני השליחה'), it(1, 'report-draft', 'טיוטת דוח ב־Gmail', 'mail', { id: c.id }), it(1, 'wa-report', 'טיוטת דוח בוואטסאפ', 'chat', { id: c.id }), it(1, 'card-dialog', 'כרטיסי דוח', 'image', { id: c.id }, 'חודשי, הפקדה, מצב תיק, המלצה'), it(1, 'report-png', 'כרטיס דוח כתמונה', 'download', { id: c.id }), it(1, 'report-copy', 'העתקת טקסט הדוח', 'copy', { id: c.id }), it(1, 'q-dialog', 'דוח רבעוני', 'report', { id: c.id }), go(1, 'reports8', 'דוח תקופתי', 'send'), it(1, 'op-new', 'חוות דעת', 'memo', { id: c.id }),
+      it(2, 'wa93', 'וואטסאפ', 'chat', { type: 'client', id: c.id }, 'הודעה מוכנה, נפתחת ב־wa.me'), it(2, 'wa-client', 'שיחת הוואטסאפ של הלקוח', 'chat', { id: c.id }), it(2, 'email-client', 'מייל מתבנית', 'mail', { id: c.id }), it(2, 'mail-compose', 'מייל חדש', 'send', { client: c.id }), it(2, 'tpl-send', 'הודעה מתבנית', 'chat', { client: c.id }), it(2, 'wa-draft', 'טיוטת וואטסאפ', 'chat', { client: c.id }), it(2, 'note', 'תיעוד קשר', 'edit', { id: c.id }),
+      it(3, 'invite', 'הזמנה לפגישה', 'calendar', { id: c.id }, 'זימון נשלח רק אחרי "שלח זימון"'), it(3, 'meet-new', 'פגישה', 'meet', { id: c.id }), it(3, 'new-task', 'משימה', 'tasks', { client: c.id }),
+      it(4, 'edit-client', 'עריכת פרטים', 'edit', { id: c.id }), it(4, 'doc-new', 'מסמך', 'doc', { id: c.id }), it(4, 'new-decision', 'החלטה ביומן', 'memo', { id: c.id }), go(4, 'billing', 'דמי ניהול', 'fees'), go(4, 'agreements', 'הסכמים', 'doc')])
+    .concat(c.portalEnabled && c.portalApprovedAt ? [it(4, 'v8-portal-view', 'תצוגת פורטל', 'external', { id: c.id }), it(4, 'v8-portal-off', 'ביטול פורטל', 'close', { id: c.id })] : [it(4, 'v8-portal-on', 'אישור פורטל ללקוח', 'shield', { id: c.id })])
+    .concat([it(4, 'del-client', 'מחיקת הלקוח', 'trash', { id: c.id }, 'עם אישור לפני המחיקה').replace('class="wh98-i"', 'class="wh98-i m98-del"')]);
+  return '<div class="wh98-g" role="group" aria-label="קבוצות">' + C98_GROUPS.map((g, i) => '<button type="button" class="wh98-j" data-g="' + i + '" aria-pressed="' + (i === 0) + '">' + esc(g) + '</button>').join('') + '</div>' +
+    '<div class="wh98-w"><div class="wh98-band" aria-hidden="true"></div><div class="wh98" tabindex="0" aria-label="גלגל הפעולות. גוללים ולוחצים על פעולה">' + '<div class="wh98-pad" aria-hidden="true"></div>' + items.join('') + '<div class="wh98-pad" aria-hidden="true"></div></div></div>' +
+    '<div class="wh98-f"><button type="button" class="btn btn-gold wh98-go">' + icon('check') + 'פתיחת הפעולה שבמרכז</button>' +
+    '<label class="m98-st"><span class="small muted">סטטוס הלקוח</span><select class="select" data-on="quickStatus" data-id="' + esc(c.id) + '">' + optList(STATUSES, c.status) + '</select></label></div>';
+}
+// the wheel: items tilt and fade with their distance from the middle band, like a picker
+function c98Paint(w) {
+  if (!w || !w.getBoundingClientRect) return;
+  const r = w.getBoundingClientRect(), mid = r.top + r.height / 2; let best = null, bd = 1e9;
+  w.querySelectorAll('.wh98-i').forEach((el) => {
+    const b = el.getBoundingClientRect(), d = (b.top + b.height / 2 - mid) / (r.height / 2), a = Math.max(-1, Math.min(1, d));
+    el.style.transform = 'perspective(600px) rotateX(' + (-a * 52).toFixed(1) + 'deg) scale(' + (1 - Math.abs(a) * 0.14).toFixed(3) + ')';
+    el.style.opacity = String((1 - Math.abs(a) * 0.72).toFixed(2));
+    el.classList.remove('on');
+    if (Math.abs(d) < bd) { bd = Math.abs(d); best = el; }
+  });
+  if (best) { best.classList.add('on'); const root = w.closest('.modal'); if (root) root.querySelectorAll('.wh98-j').forEach((j) => j.setAttribute('aria-pressed', String(j.dataset.g === best.dataset.g))); }
+}
+const c98Center = (w, el) => { if (w && el) w.scrollTo({ top: el.offsetTop - (w.clientHeight - el.offsetHeight) / 2, behavior: 'smooth' }); };
+function c98Menu(id) {
+  const c = clientById(id); if (!c) return;
+  openModal({ title: 'פעולות · ' + c.name, body: c98MenuBody(c), hideSubmit: true, cancelLabel: 'סגירה' });
+  const all = $$('.modal-back'), back = all[all.length - 1];
+  if (!back || !back.classList) return;
+  back.classList.add('whl98');
+  const w = back.querySelector('.wh98'); if (!w || !w.addEventListener) return;
+  let raf = 0; w.addEventListener('scroll', () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; c98Paint(w); }); }, { passive: true });
+  requestAnimationFrame(() => { c98Paint(w); try { w.focus({ preventScroll: true }); } catch (e) { /* ignore */ } });
+}
+// group chips jump in the wheel; "פתיחה" opens the action in the middle; arrows and Enter work from the keyboard
+document.addEventListener('click', (e) => {
+  const j = e.target.closest && e.target.closest('.wh98-j'), go = e.target.closest && e.target.closest('.wh98-go');
+  if (!j && !go) return;
+  const root = e.target.closest('.modal'), w = root && root.querySelector('.wh98'); if (!w) return;
+  if (j) c98Center(w, w.querySelector('.wh98-i[data-g="' + j.dataset.g + '"]'));
+  if (go) { const on = w.querySelector('.wh98-i.on'); if (on) on.click(); }
+});
+document.addEventListener('keydown', (e) => {
+  const w = e.target && e.target.classList && e.target.classList.contains('wh98') ? e.target : null; if (!w) return;
+  const items = Array.prototype.slice.call(w.querySelectorAll('.wh98-i')), i = items.indexOf(w.querySelector('.wh98-i.on'));
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); c98Center(w, items[Math.max(0, Math.min(items.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))]); }
+  else if (e.key === 'Enter' && i >= 0) { e.preventDefault(); items[i].click(); }
+});
+
+/* ---- the value card: the big number, the change in the range, the chart ---- */
+function c98Value(c) {
+  const vn = valueNowOf(c), r = reportNow(c), t = todayStr(), key = Calc.CLIENT_RANGES.some((x) => x[0] === UI.c98.range) ? UI.c98.range : '365';
+  const all = valueSeriesOf(c), pts = Calc.rangePoints(all, t, key), d = Calc.seriesDelta(pts), pk = Calc.seriesPeak(pts);
+  const from = pts.length ? pts[0].date : '', marks = flowMarkersOf(c).filter((m) => !from || m.date >= from);
+  const mode = vn.mode === 'live' ? 'לפי מחירי סגירה מ־' + fmtDot(vn.date) : vn.mode === 'manual' ? 'לפי עדכון השווי מ־' + fmtDot(vn.date) : vn.mode === 'stored' ? 'לפי השווי שבכרטיס' : 'אין שווי';
+  return '<section class="card g97 val98" aria-label="שווי התיק"><div class="val98-top"><div><div class="val98-k">שווי התיק <span class="small muted">· ' + esc(mode) + '</span></div>' +
+    '<div class="val98-v num" dir="ltr">' + (vn.value > 0 ? esc(Calc.fmtShekel(vn.value)) : '—') + '</div>' +
+    '<div class="val98-ch">' + (d ? h97Delta(d.pct) + '<bdi dir="ltr" class="num ' + (d.change < 0 ? 'neg' : 'pos') + '">' + esc(signedShekel(d.change)) + '</bdi><span class="small muted">' + esc(fmtDot(from)) + ' – ' + esc(fmtDot(pts[pts.length - 1].date)) + ', כולל הפקדות</span>' : '<span class="small muted">צריך לפחות שני ערכי שווי בטווח כדי להראות שינוי</span>') + '</div></div>' +
+    '<div class="val98-r">' + h97Seg('c98-range', key, Calc.CLIENT_RANGES, 'טווח הגרף') + (vn.live && vn.live.complete && !vn.partial ? c98Btn('live-save', 'שמור כשווי', 'check', { id: c.id }, 'btn-sm btn-ghost') : '') + '</div></div>' +
+    (pk ? '<div class="pk97"><span class="vchip">' + icon('sparkle') + 'שיא בטווח: <bdi dir="ltr" class="num">' + esc(Calc.fmtShekel(pk.value)) + '</bdi> · ' + esc(fmtDot(pk.date)) + '</span></div>' : '') +
+    svgArea(pts, { markers: marks, label: 'שווי התיק של ' + c.name, empty: 'עוד אין היסטוריית שווי. עדכון שווי ראשון יתחיל את הגרף.' }) +
+    (r.hasData ? '<div class="val98-foot"><span><span class="small muted">הושקעו</span> <b class="num" dir="ltr">' + esc(Calc.fmtShekel(r.invested)) + '</b></span><span aria-hidden="true">←</span><span><span class="small muted">היום</span> <b class="num" dir="ltr">' + esc(Calc.fmtShekel(r.value)) + '</b></span>' +
+      '<span class="vchip ' + toneOf(r.profit) + '"><bdi dir="ltr">' + esc(signedShekel(r.profit)) + ' · ' + esc(Calc.fmtPct(r.pct)) + '</bdi> מאז ההתחלה</span><span class="small muted">נקודות זהב = הפקדות · אדומות = משיכות</span></div>' : '<p class="caption">כדי לראות רווח מאז ההתחלה: להזין השקעה ראשונית בפרטי הלקוח.</p>') + '</section>';
+}
+function c98Partial(c, vn) {
+  const p = vn.partial; if (!p) return '';
+  const why = p.reason === 'cash' ? 'יתרת המזומן בתיק שלילית (' + signedShekel(Calc.num(c.cash)) + '): העסקאות שולמו מכסף שלא נרשם באפליקציה.' : 'שווי האחזקות הרשומות נמוך בהרבה מעדכון השווי האחרון.';
+  return '<div class="note note-warn part98" role="status"><div><b>רק חלק מהתיק רשום כאחזקות.</b> ' + esc(why) + ' לכן השווי, הרווח והדוחות לפי עדכון השווי האחרון: <bdi dir="ltr">' + esc(Calc.fmtShekel(p.value)) + '</bdi> מ־' + esc(fmtDot(p.date)) +
+    ', ולא לפי האחזקות (<bdi dir="ltr">' + esc(Calc.fmtShekel(p.holdingsValue)) + '</bdi>). כשכל התיק רשום (אחזקות ומזומן), השווי יתעדכן לבד לפי המחירים.</div><div class="btn-row">' +
+    c98Btn('v8-cash', 'רישום מזומן בתיק', 'wallet', { id: c.id, v: 'deposit' }, 'btn-sm') + c98Btn('new-holding', 'אחזקה', 'plus', { id: c.id }, 'btn-sm') + c98Btn('new-valuation', 'עדכון שווי', 'refresh', { id: c.id }, 'btn-sm btn-ghost') + '</div></div>';
+}
+function c98Kpis(c) {
+  const ps = perfOf8(c), mw = mwrShow(ps), r = reportNow(c), p = positionsOf(c);
+  const noPx = p.rows.filter((x) => x.valueILS == null).map((x) => x.symbol), noCost = p.rows.filter((x) => x.valueILS != null && x.costILS == null).length;
+  const sret = (v) => (v == null || !isFinite(v) ? '—' : esc(signedPct(v)));
+  return '<section class="k97-row" aria-label="מדדי הלקוח">' +
+    k97({ label: 'TWR מאז ההתחלה', ico: 'trend', color: 'violet', value: sret(ps.twrGross), delta: '', sub: 'תשואה משוקללת בזמן, לפני דמי ניהול' }) +
+    k97({ label: mw.label, ico: 'report', color: 'teal', value: sret(mw.value), sub: 'תשואה לפי הכסף שהופקד בפועל' }) +
+    k97({ label: 'רווח מאז ההתחלה', ico: 'wallet', color: 'gold', value: r.hasData ? esc(signedShekel(r.profit)) : '—', delta: r.hasData ? h97Delta(r.pct / 100) : '', sub: r.hasData ? 'שווי היום פחות כל מה שהושקע' : 'חסרה השקעה ראשונית' }) +
+    k97({ label: 'רווח או הפסד על העלות', ico: 'finance', color: 'rose', value: p.plILS != null ? esc(signedShekel(p.plILS)) : '—', sub: noPx.length ? 'אין מחיר שוק ל־' + noPx.slice(0, 3).join(', ') + (noPx.length > 3 ? ' ועוד' : '') : noCost ? 'לחלק מהאחזקות אין עלות ממוצעת' : p.costILS ? 'עלות ' + Calc.moneyText(p.costILS) : 'אין אחזקות' }) + '</section>';
+}
+
+/* ---- holdings with weight, and the ring of the split ---- */
+function c98Holdings(c) {
+  const p = positionsOf(c), lv = liveOf(c), day = {}; (lv.rows || []).forEach((x) => { day[x.holdingId] = x.dayPct; });
+  const head = '<div class="card-head"><div><h2>אחזקות</h2><p>' + (p.rows.length ? p.rows.length + ' ניירות' + (p.cash ? ' ומזומן' : '') + ' · משקל לפי השווי' : 'עוד אין אחזקות בתיק') + '</p></div><div class="btn-row">' + c98Btn('v8-trade', 'עסקה', 'trend', { id: c.id }, 'btn-sm') + c98Btn('new-holding', 'אחזקה', 'plus', { id: c.id }, 'btn-sm btn-ghost') + taskBtn('prices', 'עדכון מחירים', 'btn-sm btn-ghost') + '</div></div>';
+  if (!p.rows.length) return '<section class="card g97 hd98">' + head + '<div class="empty-v7">' + icon('trend') + '<p>אחזקות עם סימול מתעדכנות במחירי סגירה פעם ביום. עסקה שנרשמת מעדכנת את האחזקה ואת המזומן.</p></div></section>';
+  const rows = p.rows.map((x, i) => {
+    const w = x.weight, dp = day[x.holdingId];
+    return '<tr><td class="t98-a"><span class="sym98 b' + (i % 4) + '" aria-hidden="true">' + c98Sym(x.symbol) + '</span><span class="t97-nm"><b dir="ltr">' + esc(x.symbol) + '</b><span class="t97-sub">' + esc(x.name || x.assetClass || '') + '</span></span></td>' +
+      '<td class="n num">' + esc(numFmt.format(x.qty)) + '</td>' +
+      '<td class="n">' + (x.price != null ? '<bdi dir="ltr" class="num">' + esc(numFmt.format(x.price)) + ' ' + esc(x.currency === 'ILS' ? '₪' : x.currency === 'USD' ? '$' : x.currency) + '</bdi>' + (x.manual ? '<span class="t97-sub">מחיר ידני</span>' : '') : '<span class="st st-frozen">אין מחיר</span>') + '</td>' +
+      '<td class="n hide-sm">' + (dp != null ? '<bdi dir="ltr" class="' + (dp < 0 ? 'neg' : 'pos') + '">' + esc(signedPct(dp)) + '</bdi>' : '<span class="muted">—</span>') + '</td>' +
+      '<td class="n num" dir="ltr">' + (x.valueILS != null ? esc(Calc.fmtShekel(x.valueILS)) : '<span class="muted">—</span>') + '</td>' +
+      '<td class="t98-w">' + (w != null ? '<span class="w98"><span class="bar97-track" aria-hidden="true"><i class="b' + (i % 4) + '" style="width:' + Math.max(2, Math.round(w * 100)) + '%"></i></span><bdi dir="ltr" class="num">' + (Math.round(w * 1000) / 10).toFixed(1) + '%</bdi></span>' : '<span class="muted">—</span>') + '</td>' +
+      '<td class="n hide-sm">' + (x.plILS != null ? '<bdi dir="ltr" class="' + (x.plILS < 0 ? 'neg' : 'pos') + '">' + esc(signedShekel(x.plILS)) + '</bdi>' : '<span class="muted">—</span>') + '</td></tr>';
+  }).join('') + (p.cash ? '<tr class="t98-cash"><td class="t98-a"><span class="sym98 cash" aria-hidden="true">₪</span><span class="t97-nm"><b>מזומן</b></span></td><td></td><td></td><td class="hide-sm"></td><td class="n num" dir="ltr">' + esc(Calc.fmtShekel(p.cash)) + '</td><td class="t98-w">' + (p.cashWeight != null ? '<span class="w98"><span class="bar97-track" aria-hidden="true"><i style="width:' + Math.max(2, Math.round(p.cashWeight * 100)) + '%"></i></span><bdi dir="ltr" class="num">' + (Math.round(p.cashWeight * 1000) / 10).toFixed(1) + '%</bdi></span>' : '') + '</td><td class="hide-sm"></td></tr>' : '');
+  return '<section class="card g97 hd98">' + head + '<div class="t97-wrap"><table class="t98"><caption class="sr-only">אחזקות</caption><thead><tr><th>נייר</th><th class="n">כמות</th><th class="n">מחיר</th><th class="n hide-sm">היום</th><th class="n">שווי</th><th>משקל</th><th class="n hide-sm">רווח על העלות</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+    (p.missing.length ? '<p class="caption">אין מחיר שוק ל־' + esc(p.missing.join(', ')) + ', ולכן הם לא נכנסים למשקל. "עדכון מחירים" מביא מחירי סגירה.</p>' : '') + '</section>';
+}
+function c98Split(c) {
+  const p = positionsOf(c), parts = [];
+  p.rows.forEach((x) => { const v = x.valueILS != null ? x.valueILS : x.costILS; if (v > 0) parts.push({ key: x.symbol, label: x.symbol, value: v }); });
+  if (p.cash > 0) parts.push({ key: 'cash', label: 'מזומן', value: p.cash });
+  const tot = parts.reduce((s, x) => s + x.value, 0), top = parts.slice().sort((a, b) => b.value - a.value)[0];
+  const priced = p.rows.every((x) => x.valueILS != null);
+  return '<section class="card g97 sp98" aria-label="פיזור"><div class="card-head"><div><h2>פיזור</h2><p>' + (priced ? 'לפי השווי' : 'לפי השווי, ולפי העלות לניירות בלי מחיר') + '</p></div></div>' +
+    svgDonut(parts, { center: top && tot > 0 ? Math.round(top.value / tot * 100) + '%' : '', sub: top ? top.label : '', label: 'פיזור התיק של ' + c.name, empty: 'אין אחזקות לפיזור' }) + '</section>';
+}
+
+function c98Lower(c) {
+  const perf = perfOf(c), al = alertsOf(c, perf);
+  const miss = Calc.missingFields({ client: c, holdings: holdingsOf(c.id).length, decisions: decisionsOf(c.id).length, lastValuationDate: lastValueDateOf(c), today: todayStr() });
+  const nm = nextMeeting(c.id);
+  return '<div class="g97-b">' +
+    '<section class="card g97"><div class="card-head"><div><h2>דורש תשומת לב</h2><p>' + (al.length ? al.length + ' פתוחים' : 'אין התראות פתוחות') + (miss.length ? ' · חסרים ' + miss.length + ' פרטים' : '') + '</p></div></div>' + (al.length ? alertList(c, al) : '<p class="empty-sm">אין התראות פתוחות ללקוח הזה.</p>') +
+      (miss.length ? '<h3 class="step-h">מה חסר</h3><ul class="mini-list">' + miss.map((m) => '<li><span>' + esc(m.label) + '</span>' + ({ holdings: c98Btn('new-holding', 'הוספה', 'plus', { id: c.id }, 'btn-sm btn-ghost'), decisions: c98Btn('new-decision', 'הוספה', 'plus', { id: c.id }, 'btn-sm btn-ghost'), valuations: c98Btn('new-valuation', 'עדכון שווי', 'refresh', { id: c.id }, 'btn-sm btn-ghost') }[m.key] || c98Btn('edit-client', 'השלמה', 'edit', { id: c.id }, 'btn-sm btn-ghost')) + '</li>').join('') + '</ul>' : '') + '</section>' +
+    '<section class="card g97"><div class="card-head"><div><h2>פעילות אחרונה</h2><p>' + (nm ? 'פגישה הבאה: ' + esc(nm.type) + ', ' + esc(fmtDate(nm.date)) + (nm.time ? ' ' + esc(nm.time) : '') : 'אין פגישה קבועה') + '</p></div><button class="btn btn-sm btn-ghost" data-act="client-tab" data-v="timeline">הכול</button></div>' + activityHtml(c, 8) + '</section></div>' +
+    '<div class="g97-b"><section class="card g97"><div class="card-head"><h2>פרטים</h2>' + c98Btn('edit-client', 'עריכה', 'edit', { id: c.id }, 'btn-sm btn-ghost') + '</div><dl class="dl">' +
+      [['איש קשר', c.contact], ['עיר', c.city], ['מקור', c.source], ['תחילת עבודה', fmtDate(c.startDate)], ['השקעה ראשונית', c.initialInvestment ? Calc.fmtShekel(c.initialInvestment) : ''], ['מודל תמחור', MODELS[c.pricingModel] || ''], ['קשר אחרון', fmtDate(lastContact(c))]].map((x) => '<div><dt>' + esc(x[0]) + '</dt><dd>' + esc(x[1] || '—') + '</dd></div>').join('') + clientDetailsV4(c) + '</dl>' +
+      (c.startDateEstimated ? '<p class="note note-warn small" style="margin-top:10px">תאריך ההתחלה הוא הערכה – לאמת</p>' : '') +
+      (c.notes ? '<p style="margin-top:12px;white-space:pre-wrap">' + esc(c.notes) + '</p>' : '') + '<p class="caption">' + esc(valueSourceText(c)) + '</p></section>' +
+    '<section class="card g97"><div class="card-head"><div><h2>תשואה חודשית</h2><p>' + esc(valueSourceText(c)) + '</p></div>' + c98Btn('new-valuation', 'עדכון שווי', 'plus', { id: c.id }, 'btn-sm') + '</div>' + returnsTableHtml(c, perf) + '</section></div>' +
+    '<div style="margin-top:16px">' + depositRecPanel(c) + '</div>' + quickEditHtml(c) + waHistCard93(c);
+}
+function c98Overview(c) {
+  const vn = valueNowOf(c);
+  return c98Partial(c, vn) + intakeBannerHtml(c) + '<div class="cl98-top">' + c98Value(c) + c98Split(c) + '</div>' + c98Kpis(c) + c98Holdings(c) + c98Lower(c);
+}
+const viewClient97b = VIEWS.client;
+function viewClient98() {
+  const c = clientById(UI.arg);
+  let old = viewClient97b();
+  if (!c) return old;
+  const tab = CLIENT_TABS.some((x) => x[0] === UI.clientTab) ? UI.clientTab : 'overview';
+  const ti = old.indexOf('<div class="tabs" role="tablist">'), te = ti >= 0 ? old.indexOf('</div>', ti) : -1;
+  if (ti < 0 || te < 0) return old;
+  const tabs = old.slice(ti, te + 6), rest = old.slice(te + 6);
+  return '<div class="v97 cl98"><button class="back" data-nav="clients">' + icon('back') + 'ללקוחות</button>' + c98Hero(c) + tabs + (tab === 'overview' ? c98Overview(c) : rest) + '</div>';
+}
+if (!PortalMode.on) Object.assign(VIEWS, { client: viewClient98 });
+Object.assign(actions, {
+  'c98-menu': (el) => c98Menu(el.dataset.id || UI.arg),
+  'c98-range': (el) => { UI.c98.range = Calc.CLIENT_RANGES.some((x) => x[0] === el.dataset.v) ? el.dataset.v : '365'; render(); }
+});
+Object.assign(window.ioApp, { v98: { viewClient98, c98Menu, c98MenuBody, partialOf, oldView: () => viewClient97b() } });
 
 }
