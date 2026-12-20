@@ -13098,7 +13098,7 @@ function c98Paint(w) {
   });
   if (best && w.__on && w.__on !== best && typeof tick98 === 'function') tick98();
   if (best) w.__on = best;
-  if (best) { best.classList.add('on'); const root = w.closest('.modal'); if (root) root.querySelectorAll('.wh98-j').forEach((j) => j.setAttribute('aria-pressed', String(j.dataset.g === best.dataset.g))); }
+  if (best) { best.classList.add('on'); const root = w.closest('.modal, .mw98'); if (root) root.querySelectorAll('.wh98-j').forEach((j) => j.setAttribute('aria-pressed', String(j.dataset.g === best.dataset.g))); }
 }
 const c98Center = (w, el) => { if (w && el) w.scrollTo({ top: el.offsetTop - (w.clientHeight - el.offsetHeight) / 2, behavior: 'smooth' }); };
 function c98Menu(id) {
@@ -13115,7 +13115,7 @@ function c98Menu(id) {
 document.addEventListener('click', (e) => {
   const j = e.target.closest && e.target.closest('.wh98-j'), go = e.target.closest && e.target.closest('.wh98-go');
   if (!j && !go) return;
-  const root = e.target.closest('.modal'), w = root && root.querySelector('.wh98'); if (!w) return;
+  const root = e.target.closest('.modal, .mw98'), w = root && root.querySelector('.wh98'); if (!w) return;
   if (j) c98Center(w, w.querySelector('.wh98-i[data-g="' + j.dataset.g + '"]'));
   if (go) { const on = w.querySelector('.wh98-i.on'); if (on) on.click(); }
 });
@@ -13273,5 +13273,61 @@ function tick98() {
   } catch (e) { /* no haptics here */ }
 }
 Object.assign(window.ioApp, { v981: { viewInbox98, viewMoney98, inbox98Kpis, tick98, prev: { inbox: inbox98Prev, money: money98Prev } } });
+
+/* ================= v9.8.2: the "עוד" sheet as the same wheel as the client's actions ================= */
+// The sheet is still drawn by renderChrome (and the PWA adds its install entry); when it opens, its buttons are moved, with
+// their own data-nav / data-act / data-pwa, into a wheel you spin and tap, grouped in 5. Nothing new navigates or writes:
+// a tap is the same button press as before.
+const MW98_GROUPS = ['יום עבודה', 'תיקים', 'דוחות וקשר', 'כספים', 'מערכת'];
+const MW98_OF = { workday: 0, tasks: 0, meetings: 0, calendar: 0, whatsapp: 0, prospects: 0, fastupdate: 0, digest: 0, notifications: 0,
+  portfolio: 1, prices: 1, perf: 1, rebalance: 1, goals: 1, reviews: 1, quality: 1,
+  reports: 2, reports8: 2, opinions: 2, templates: 2, messaging: 2, agreements: 2, portal: 2,
+  finance: 3, fees: 3, tax: 3, billing: 3, budget: 3, close: 3, business: 3 };
+const mw98Attr = (tag, name) => { const m = tag.match(new RegExp('\\s' + name + '="([^"]*)"')); return m ? m[1] : null; };
+// the sheet's HTML → entries { tag (the opening tag), inner, nav, act, pwa, note }
+function mw98Parse(html) {
+  const out = [], re = /<(button|div)(\s[^>]*class="nav-item[^"]*"[^>]*)>([\s\S]*?)<\/\1>/g; let m;
+  while ((m = re.exec(html))) out.push({ el: m[1], attrs: m[2], inner: m[3], nav: mw98Attr(m[2], 'data-nav'), act: mw98Attr(m[2], 'data-act'), pwa: mw98Attr(m[2], 'data-pwa'), note: m[1] === 'div' });
+  return out;
+}
+function mw98Html(html) {
+  const all = mw98Parse(html), items = all.filter((x) => !x.note), notes = all.filter((x) => x.note);
+  const g = (x) => (x.nav && MW98_OF[x.nav] != null ? MW98_OF[x.nav] : 4);
+  const sorted = items.map((x, i) => ({ x, i, g: g(x) })).sort((a, b) => a.g - b.g || a.i - b.i);
+  const row = (o) => {
+    const x = o.x, ico = (x.inner.match(/<svg[\s\S]*?<\/svg>/) || [''])[0], lbl = (x.inner.match(/<span>([\s\S]*?)<\/span>/) || ['', ''])[1];
+    const full = x.nav ? (NAV.find((n) => n.key === x.nav) || {}).label : '';
+    const attrs = x.attrs.replace(/class="nav-item([^"]*)"/, (s, rest) => 'class="wh98-i' + rest + '" data-g="' + o.g + '"');
+    return '<button' + attrs + '><span class="m98-ico" aria-hidden="true">' + ico + '</span><span class="m98-t"><b>' + lbl + '</b>' + (full && esc(full) !== lbl ? '<span>' + esc(full) + '</span>' : '') + '</span></button>';
+  };
+  return '<div class="mw98"><div class="mw98-h"><b>כל המסכים</b><span class="small muted">גוללים ולוחצים</span></div>' +
+    '<div class="wh98-g" role="group" aria-label="קבוצות">' + MW98_GROUPS.map((t, i) => '<button type="button" class="wh98-j" data-g="' + i + '" aria-pressed="' + (i === 0) + '">' + esc(t) + '</button>').join('') + '</div>' +
+    '<div class="wh98-w"><div class="wh98-band" aria-hidden="true"></div><div class="wh98" tabindex="0" aria-label="גלגל המסכים. גוללים ולוחצים על מסך">' +
+    '<div class="wh98-pad" aria-hidden="true"></div>' + sorted.map(row).join('') + '<div class="wh98-pad" aria-hidden="true"></div></div></div>' +
+    '<div class="wh98-f"><button type="button" class="btn btn-gold wh98-go">' + icon('check') + 'מעבר למסך שבמרכז</button></div>' +
+    notes.map((x) => '<div class="mw98-note' + (mw98Attr(x.attrs, 'class') || '').replace('nav-item', '') + '" role="note">' + x.inner + '</div>').join('') + '</div>';
+}
+const mw98Raf = (f) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(f) : setTimeout(f, 16));
+function mw98Open(sheet) {
+  if (!sheet || /class="mw98"/.test(sheet.innerHTML || '')) return;
+  sheet.innerHTML = mw98Html(sheet.innerHTML || '');
+  const w = sheet.querySelector && sheet.querySelector('.wh98'); if (!w || !w.addEventListener) return;
+  let raf = 0; w.addEventListener('scroll', () => { if (raf) return; raf = mw98Raf(() => { raf = 0; c98Paint(w); }); }, { passive: true });
+  mw98Raf(() => {
+    const cur = w.querySelector('.wh98-i[aria-current="page"]');
+    if (cur) w.scrollTop = cur.offsetTop - (w.clientHeight - cur.offsetHeight) / 2;
+    c98Paint(w); try { w.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+  });
+}
+const more98Prev = actions.more;
+Object.assign(actions, {
+  more: (el) => { more98Prev(el); const m = $('#moreSheet'); if (m && !m.hidden) mw98Open(m); }
+});
+// a screen re-drawn while the sheet is open draws the old grid again: turn it back into the wheel
+try {
+  const sh = $('#moreSheet');
+  if (sh && typeof MutationObserver === 'function') new MutationObserver(() => { if (!sh.hidden && !/class="mw98"/.test(sh.innerHTML)) mw98Open(sh); }).observe(sh, { childList: true });
+} catch (e) { /* no observer here */ }
+Object.assign(window.ioApp, { v982: { mw98Html, mw98Parse, mw98Open, MW98_GROUPS } });
 
 }

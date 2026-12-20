@@ -1851,6 +1851,16 @@ th[aria-sort=ascending] .th97-i,th[aria-sort=descending] .th97-i{opacity:1;color
 .whl98{animation:wh98fade .22s ease-out}.whl98 .modal{animation:wh98in .34s cubic-bezier(.2,.85,.25,1)}
 .whl98 .wh98-i{transition:transform .12s ease-out,opacity .12s ease-out,background .15s}
 @media (prefers-reduced-motion:reduce){.whl98,.whl98 .modal{animation:none}.whl98 .wh98-i{transition:none}}
+
+/* ===== v9.8.2: the "עוד" sheet as a wheel ===== */
+.more-sheet > .mw98{grid-column:1/-1;padding:8px 6px 6px;animation:wh98in .3s cubic-bezier(.2,.85,.25,1)}
+.more-sheet:has(> .mw98){display:block;max-height:calc(100dvh - 150px);overflow:auto;background:linear-gradient(180deg,var(--g97-glass-2),var(--g97-glass) 55%),var(--card-2);border-color:var(--g97-line);border-radius:24px}
+.mw98-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:0 4px 10px}.mw98-h b{font-size:16px}
+.mw98 .wh98-g{margin-inline:2px}.mw98 .wh98{height:300px}
+.mw98 .wh98-i{transition:transform .12s ease-out,opacity .12s ease-out}
+.mw98 .wh98-i[aria-current="page"] .m98-ico{color:var(--gold-2);background:rgba(201,162,74,.14)}
+.mw98-note{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px;font-size:13.5px;color:var(--muted)}.mw98-note svg{width:16px;height:16px;color:#5fbf7f}
+@media (prefers-reduced-motion:reduce){.more-sheet > .mw98{animation:none}.mw98 .wh98-i{transition:none}}
 </style>
 </head>
 <body>
@@ -1886,7 +1896,7 @@ th[aria-sort=ascending] .th97-i,th[aria-sort=descending] .th97-i{opacity:1;color
 <div class="tip" id="tip" hidden></div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <div class="offscreen" id="offscreen" aria-hidden="true"></div>
-<script src="config.js?v=36aa5bdecd"></script>
-<script src="shim.js?v=36aa5bdecd"></script>
+<script src="config.js?v=c7a5ebadef"></script>
+<script src="shim.js?v=c7a5ebadef"></script>
 </body>
 </html>
