@@ -13267,7 +13267,10 @@ function tick98() {
     if (navigator.vibrate) { navigator.vibrate(8); return; }
     if (!tick98El && document.createElement) {
       tick98El = document.createElement('label'); tick98El.className = 'tick98'; tick98El.setAttribute('aria-hidden', 'true');
-      tick98El.innerHTML = '<input type="checkbox" switch tabindex="-1">'; document.body.appendChild(tick98El);
+      tick98El.innerHTML = '<input type="checkbox" switch tabindex="-1">';
+      // v9.8.3: the tick is a synthetic click; it must not reach the app's click handlers, which close "עוד" on a click outside it
+      if (tick98El.addEventListener) tick98El.addEventListener('click', (e) => { e.stopPropagation(); }, false);
+      document.body.appendChild(tick98El);
     }
     if (tick98El && tick98El.click) tick98El.click();
   } catch (e) { /* no haptics here */ }
@@ -13308,25 +13311,30 @@ function mw98Html(html) {
     notes.map((x) => '<div class="mw98-note' + (mw98Attr(x.attrs, 'class') || '').replace('nav-item', '') + '" role="note">' + x.inner + '</div>').join('') + '</div>';
 }
 const mw98Raf = (f) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(f) : setTimeout(f, 16));
-function mw98Open(sheet) {
-  if (!sheet || /class="mw98"/.test(sheet.innerHTML || '')) return;
-  sheet.innerHTML = mw98Html(sheet.innerHTML || '');
+// opened = true when "עוד" was just pressed (animates in, centres the current screen); false when a re-draw of the screen
+// put the grid back while the sheet was open (keeps the wheel where the finger left it, no animation)
+let mw98Keep = 0;
+function mw98Open(sheet, opened) {
+  if (!sheet || /class="mw98/.test(sheet.innerHTML || '')) return;
+  sheet.innerHTML = mw98Html(sheet.innerHTML || '').replace('<div class="mw98">', '<div class="mw98' + (opened === false ? '' : ' anim') + '">');
   const w = sheet.querySelector && sheet.querySelector('.wh98'); if (!w || !w.addEventListener) return;
-  let raf = 0; w.addEventListener('scroll', () => { if (raf) return; raf = mw98Raf(() => { raf = 0; c98Paint(w); }); }, { passive: true });
+  let raf = 0; w.addEventListener('scroll', () => { mw98Keep = w.scrollTop; if (raf) return; raf = mw98Raf(() => { raf = 0; c98Paint(w); }); }, { passive: true });
+  if (opened === false) w.scrollTop = mw98Keep;
   mw98Raf(() => {
     const cur = w.querySelector('.wh98-i[aria-current="page"]');
-    if (cur) w.scrollTop = cur.offsetTop - (w.clientHeight - cur.offsetHeight) / 2;
+    if (opened === false) w.scrollTop = mw98Keep;
+    else if (cur) w.scrollTop = cur.offsetTop - (w.clientHeight - cur.offsetHeight) / 2;
     c98Paint(w); try { w.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
   });
 }
 const more98Prev = actions.more;
 Object.assign(actions, {
-  more: (el) => { more98Prev(el); const m = $('#moreSheet'); if (m && !m.hidden) mw98Open(m); }
+  more: (el) => { more98Prev(el); const m = $('#moreSheet'); if (m && !m.hidden) mw98Open(m, true); }
 });
 // a screen re-drawn while the sheet is open draws the old grid again: turn it back into the wheel
 try {
   const sh = $('#moreSheet');
-  if (sh && typeof MutationObserver === 'function') new MutationObserver(() => { if (!sh.hidden && !/class="mw98"/.test(sh.innerHTML)) mw98Open(sh); }).observe(sh, { childList: true });
+  if (sh && typeof MutationObserver === 'function') new MutationObserver(() => { if (!sh.hidden && !/class="mw98/.test(sh.innerHTML)) mw98Open(sh, false); }).observe(sh, { childList: true });
 } catch (e) { /* no observer here */ }
 Object.assign(window.ioApp, { v982: { mw98Html, mw98Parse, mw98Open, MW98_GROUPS } });
 
