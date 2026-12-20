@@ -1824,6 +1824,33 @@ th[aria-sort=ascending] .th97-i,th[aria-sort=descending] .th97-i{opacity:1;color
   .t98 td:nth-child(5){grid-column:2;grid-row:1;align-self:center;font-weight:700}
   .t98 td:nth-child(6){grid-column:1/-1;grid-row:3}
 }
+
+/* ===== v9.8.1: "ממתין למחיר", the negative-cash note, the mail and money screens in the v9.7 look, a softer wheel ===== */
+.pend98{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:12.5px;font-weight:600;color:var(--gold-2);background:rgba(201,162,74,.1);border:1px solid rgba(201,162,74,.28);white-space:nowrap}
+.pend98 svg{width:14px;height:14px}.pend98.lg{font-size:14px;padding:5px 12px;letter-spacing:0;font-weight:600}
+.cash98{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 14px;padding:12px 16px;border-radius:16px;background:linear-gradient(90deg,rgba(201,162,74,.1),rgba(201,162,74,.03));border:1px solid rgba(201,162,74,.24);font-size:14.5px;line-height:1.55}
+.cash98 > svg{width:20px;height:20px;color:var(--gold-2);flex:none}.cash98 > div{flex:1 1 240px}.cash98 .btn{margin-inline-start:auto}
+.page-head.pg98{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px 16px;align-items:center;margin:0 0 18px;padding:18px 20px;border-radius:var(--radius);background:linear-gradient(180deg,var(--g97-glass-2),var(--g97-glass) 60%);border:1px solid var(--g97-line);box-shadow:var(--g97-shadow)}
+.page-head.pg98 h1{font-size:var(--fs-xl);margin:0}.page-head.pg98 .lead{margin:4px 0 0;color:var(--muted)}
+.page-head.pg98 .head-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;align-items:center}
+@media (max-width:759px){.page-head.pg98{grid-template-columns:1fr}.page-head.pg98 .head-actions{justify-content:flex-start}}
+.k98m{margin-bottom:14px}.k98m .k97{min-height:112px}
+.ib98 .folders{background:linear-gradient(180deg,var(--g97-glass-2),var(--g97-glass) 55%);border-color:var(--g97-line)}
+.ib98 .folder{border-radius:12px}.ib98 .folder.on{background:rgba(201,162,74,.12);box-shadow:inset 0 0 0 1px rgba(201,162,74,.3)}
+.ib98 .mrow{border-radius:14px;margin:0 0 6px;border:1px solid var(--g97-line);background:linear-gradient(180deg,var(--g97-glass-2),var(--g97-glass))}
+.ib98 .mrow:hover{border-color:var(--g97-line-2)}.ib98 .mrow.on{border-color:rgba(201,162,74,.45);box-shadow:0 0 0 1px rgba(201,162,74,.25)}
+.ib98 .mrow.hi{box-shadow:inset 3px 0 0 var(--rose,#E06C8C)}
+.kp98{gap:14px}.kp98 .kpi{position:relative;overflow:hidden;border-radius:var(--radius);padding:16px 18px;background:linear-gradient(180deg,var(--g97-glass-2),var(--g97-glass) 60%);border:1px solid var(--g97-line);box-shadow:var(--g97-shadow)}
+.kp98 .kpi::after{content:"";position:absolute;inset-block-start:-60px;inset-inline-end:-50px;width:150px;height:130px;border-radius:50%;background:radial-gradient(closest-side,var(--gold-2),transparent);opacity:.1;pointer-events:none}
+.kp98 .kpi:nth-child(2)::after{background:radial-gradient(closest-side,var(--rose,#E06C8C),transparent)}.kp98 .kpi:nth-child(3)::after{background:radial-gradient(closest-side,var(--teal,#3FC1B0),transparent)}.kp98 .kpi:nth-child(4)::after{background:radial-gradient(closest-side,var(--violet,#8E7CF0),transparent)}
+.kp98 .kpi-value{font-size:var(--fs-kpi);font-weight:700;letter-spacing:-.02em}
+.mg98 .card{border-radius:var(--radius)}
+.tick98{position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden;inset-block-start:0;inset-inline-start:0}
+@keyframes wh98in{from{opacity:0;transform:translateY(28px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes wh98fade{from{opacity:0}to{opacity:1}}
+.whl98{animation:wh98fade .22s ease-out}.whl98 .modal{animation:wh98in .34s cubic-bezier(.2,.85,.25,1)}
+.whl98 .wh98-i{transition:transform .12s ease-out,opacity .12s ease-out,background .15s}
+@media (prefers-reduced-motion:reduce){.whl98,.whl98 .modal{animation:none}.whl98 .wh98-i{transition:none}}
 </style>
 </head>
 <body>
@@ -1859,7 +1886,7 @@ th[aria-sort=ascending] .th97-i,th[aria-sort=descending] .th97-i{opacity:1;color
 <div class="tip" id="tip" hidden></div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <div class="offscreen" id="offscreen" aria-hidden="true"></div>
-<script src="config.js?v=5ecf7fa45a"></script>
-<script src="shim.js?v=5ecf7fa45a"></script>
+<script src="config.js?v=36aa5bdecd"></script>
+<script src="shim.js?v=36aa5bdecd"></script>
 </body>
 </html>

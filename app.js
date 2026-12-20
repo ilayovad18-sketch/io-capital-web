@@ -13096,6 +13096,8 @@ function c98Paint(w) {
     el.classList.remove('on');
     if (Math.abs(d) < bd) { bd = Math.abs(d); best = el; }
   });
+  if (best && w.__on && w.__on !== best && typeof tick98 === 'function') tick98();
+  if (best) w.__on = best;
   if (best) { best.classList.add('on'); const root = w.closest('.modal'); if (root) root.querySelectorAll('.wh98-j').forEach((j) => j.setAttribute('aria-pressed', String(j.dataset.g === best.dataset.g))); }
 }
 const c98Center = (w, el) => { if (w && el) w.scrollTo({ top: el.offsetTop - (w.clientHeight - el.offsetHeight) / 2, behavior: 'smooth' }); };
@@ -13131,7 +13133,7 @@ function c98Value(c) {
   const from = pts.length ? pts[0].date : '', marks = flowMarkersOf(c).filter((m) => !from || m.date >= from);
   const mode = vn.mode === 'live' ? 'לפי מחירי סגירה מ־' + fmtDot(vn.date) : vn.mode === 'manual' ? 'לפי עדכון השווי מ־' + fmtDot(vn.date) : vn.mode === 'stored' ? 'לפי השווי שבכרטיס' : 'אין שווי';
   return '<section class="card g97 val98" aria-label="שווי התיק"><div class="val98-top"><div><div class="val98-k">שווי התיק <span class="small muted">· ' + esc(mode) + '</span></div>' +
-    '<div class="val98-v num" dir="ltr">' + (vn.value > 0 ? esc(Calc.fmtShekel(vn.value)) : '—') + '</div>' +
+    '<div class="val98-v num" dir="ltr">' + (vn.value > 0 ? esc(Calc.fmtShekel(vn.value)) : '<span class="pend98 lg" dir="rtl">אין עדיין שווי</span>') + '</div>' +
     '<div class="val98-ch">' + (d ? h97Delta(d.pct) + '<bdi dir="ltr" class="num ' + (d.change < 0 ? 'neg' : 'pos') + '">' + esc(signedShekel(d.change)) + '</bdi><span class="small muted">' + esc(fmtDot(from)) + ' – ' + esc(fmtDot(pts[pts.length - 1].date)) + ', כולל הפקדות</span>' : '<span class="small muted">צריך לפחות שני ערכי שווי בטווח כדי להראות שינוי</span>') + '</div></div>' +
     '<div class="val98-r">' + h97Seg('c98-range', key, Calc.CLIENT_RANGES, 'טווח הגרף') + (vn.live && vn.live.complete && !vn.partial ? c98Btn('live-save', 'שמור כשווי', 'check', { id: c.id }, 'btn-sm btn-ghost') : '') + '</div></div>' +
     (pk ? '<div class="pk97"><span class="vchip">' + icon('sparkle') + 'שיא בטווח: <bdi dir="ltr" class="num">' + esc(Calc.fmtShekel(pk.value)) + '</bdi> · ' + esc(fmtDot(pk.date)) + '</span></div>' : '') +
@@ -13146,15 +13148,21 @@ function c98Partial(c, vn) {
     ', ולא לפי האחזקות (<bdi dir="ltr">' + esc(Calc.fmtShekel(p.holdingsValue)) + '</bdi>). כשכל התיק רשום (אחזקות ומזומן), השווי יתעדכן לבד לפי המחירים.</div><div class="btn-row">' +
     c98Btn('v8-cash', 'רישום מזומן בתיק', 'wallet', { id: c.id, v: 'deposit' }, 'btn-sm') + c98Btn('new-holding', 'אחזקה', 'plus', { id: c.id }, 'btn-sm') + c98Btn('new-valuation', 'עדכון שווי', 'refresh', { id: c.id }, 'btn-sm btn-ghost') + '</div></div>';
 }
+// v9.8.1: negative cash with nothing else wrong still needs the real cash recorded (the cause of the old −80%)
+function c98Cash(c, vn) {
+  const cash = Calc.num(c.cash); if (vn.partial || !(cash < -0.5)) return '';
+  return '<div class="note cash98" role="status">' + icon('wallet') + '<div><b>המזומן בתיק במינוס: <bdi dir="ltr">' + esc(signedShekel(cash)) + '</bdi>.</b> כנראה שעסקה שולמה מכסף שעוד לא נרשם. רישום המזומן האמיתי שומר על השווי והתשואה מדויקים.</div>' +
+    c98Btn('v8-cash', 'רישום מזומן', 'wallet', { id: c.id, v: 'deposit' }, 'btn-sm') + '</div>';
+}
 function c98Kpis(c) {
   const ps = perfOf8(c), mw = mwrShow(ps), r = reportNow(c), p = positionsOf(c);
   const noPx = p.rows.filter((x) => x.valueILS == null).map((x) => x.symbol), noCost = p.rows.filter((x) => x.valueILS != null && x.costILS == null).length;
-  const sret = (v) => (v == null || !isFinite(v) ? '—' : esc(signedPct(v)));
+  const sret = (v) => (v == null || !isFinite(v) ? '<span class="pend98 lg">אין עדיין</span>' : esc(signedPct(v)));
   return '<section class="k97-row" aria-label="מדדי הלקוח">' +
     k97({ label: 'TWR מאז ההתחלה', ico: 'trend', color: 'violet', value: sret(ps.twrGross), delta: '', sub: 'תשואה משוקללת בזמן, לפני דמי ניהול' }) +
     k97({ label: mw.label, ico: 'report', color: 'teal', value: sret(mw.value), sub: 'תשואה לפי הכסף שהופקד בפועל' }) +
-    k97({ label: 'רווח מאז ההתחלה', ico: 'wallet', color: 'gold', value: r.hasData ? esc(signedShekel(r.profit)) : '—', delta: r.hasData ? h97Delta(r.pct / 100) : '', sub: r.hasData ? 'שווי היום פחות כל מה שהושקע' : 'חסרה השקעה ראשונית' }) +
-    k97({ label: 'רווח או הפסד על העלות', ico: 'finance', color: 'rose', value: p.plILS != null ? esc(signedShekel(p.plILS)) : '—', sub: noPx.length ? 'אין מחיר שוק ל־' + noPx.slice(0, 3).join(', ') + (noPx.length > 3 ? ' ועוד' : '') : noCost ? 'לחלק מהאחזקות אין עלות ממוצעת' : p.costILS ? 'עלות ' + Calc.moneyText(p.costILS) : 'אין אחזקות' }) + '</section>';
+    k97({ label: 'רווח מאז ההתחלה', ico: 'wallet', color: 'gold', value: r.hasData ? esc(signedShekel(r.profit)) : '<span class="pend98 lg">אין עדיין</span>', delta: r.hasData ? h97Delta(r.pct / 100) : '', sub: r.hasData ? 'שווי היום פחות כל מה שהושקע' : 'חסרה השקעה ראשונית' }) +
+    k97({ label: 'רווח או הפסד על העלות', ico: 'finance', color: 'rose', value: p.plILS != null ? esc(signedShekel(p.plILS)) : noPx.length ? '<span class="pend98 lg">ממתין למחיר</span>' : '<span class="pend98 lg">אין עדיין</span>', sub: noPx.length ? 'אין מחיר שוק ל־' + noPx.slice(0, 3).join(', ') + (noPx.length > 3 ? ' ועוד' : '') : noCost ? 'לחלק מהאחזקות אין עלות ממוצעת' : p.costILS ? 'עלות ' + Calc.moneyText(p.costILS) : 'אין אחזקות' }) + '</section>';
 }
 
 /* ---- holdings with weight, and the ring of the split ---- */
@@ -13166,11 +13174,11 @@ function c98Holdings(c) {
     const w = x.weight, dp = day[x.holdingId];
     return '<tr><td class="t98-a"><span class="sym98 b' + (i % 4) + '" aria-hidden="true">' + c98Sym(x.symbol) + '</span><span class="t97-nm"><b dir="ltr">' + esc(x.symbol) + '</b><span class="t97-sub">' + esc(x.name || x.assetClass || '') + '</span></span></td>' +
       '<td class="n num">' + esc(numFmt.format(x.qty)) + '</td>' +
-      '<td class="n">' + (x.price != null ? '<bdi dir="ltr" class="num">' + esc(numFmt.format(x.price)) + ' ' + esc(x.currency === 'ILS' ? '₪' : x.currency === 'USD' ? '$' : x.currency) + '</bdi>' + (x.manual ? '<span class="t97-sub">מחיר ידני</span>' : '') : '<span class="st st-frozen">אין מחיר</span>') + '</td>' +
-      '<td class="n hide-sm">' + (dp != null ? '<bdi dir="ltr" class="' + (dp < 0 ? 'neg' : 'pos') + '">' + esc(signedPct(dp)) + '</bdi>' : '<span class="muted">—</span>') + '</td>' +
-      '<td class="n num" dir="ltr">' + (x.valueILS != null ? esc(Calc.fmtShekel(x.valueILS)) : '<span class="muted">—</span>') + '</td>' +
-      '<td class="t98-w">' + (w != null ? '<span class="w98"><span class="bar97-track" aria-hidden="true"><i class="b' + (i % 4) + '" style="width:' + Math.max(2, Math.round(w * 100)) + '%"></i></span><bdi dir="ltr" class="num">' + (Math.round(w * 1000) / 10).toFixed(1) + '%</bdi></span>' : '<span class="muted">—</span>') + '</td>' +
-      '<td class="n hide-sm">' + (x.plILS != null ? '<bdi dir="ltr" class="' + (x.plILS < 0 ? 'neg' : 'pos') + '">' + esc(signedShekel(x.plILS)) + '</bdi>' : '<span class="muted">—</span>') + '</td></tr>';
+      '<td class="n">' + (x.price != null ? '<bdi dir="ltr" class="num">' + esc(numFmt.format(x.price)) + ' ' + esc(x.currency === 'ILS' ? '₪' : x.currency === 'USD' ? '$' : x.currency) + '</bdi>' + (x.manual ? '<span class="t97-sub">מחיר ידני</span>' : '') : '<span class="pend98" title="המחיר יתעדכן בעדכון המחירים הבא">' + icon('clock') + 'ממתין למחיר</span>') + '</td>' +
+      '<td class="n hide-sm">' + (dp != null ? '<bdi dir="ltr" class="' + (dp < 0 ? 'neg' : 'pos') + '">' + esc(signedPct(dp)) + '</bdi>' : '') + '</td>' +
+      '<td class="n num" dir="ltr">' + (x.valueILS != null ? esc(Calc.fmtShekel(x.valueILS)) : '') + '</td>' +
+      '<td class="t98-w">' + (w != null ? '<span class="w98"><span class="bar97-track" aria-hidden="true"><i class="b' + (i % 4) + '" style="width:' + Math.max(2, Math.round(w * 100)) + '%"></i></span><bdi dir="ltr" class="num">' + (Math.round(w * 1000) / 10).toFixed(1) + '%</bdi></span>' : '') + '</td>' +
+      '<td class="n hide-sm">' + (x.plILS != null ? '<bdi dir="ltr" class="' + (x.plILS < 0 ? 'neg' : 'pos') + '">' + esc(signedShekel(x.plILS)) + '</bdi>' : '') + '</td></tr>';
   }).join('') + (p.cash ? '<tr class="t98-cash"><td class="t98-a"><span class="sym98 cash" aria-hidden="true">₪</span><span class="t97-nm"><b>מזומן</b></span></td><td></td><td></td><td class="hide-sm"></td><td class="n num" dir="ltr">' + esc(Calc.fmtShekel(p.cash)) + '</td><td class="t98-w">' + (p.cashWeight != null ? '<span class="w98"><span class="bar97-track" aria-hidden="true"><i style="width:' + Math.max(2, Math.round(p.cashWeight * 100)) + '%"></i></span><bdi dir="ltr" class="num">' + (Math.round(p.cashWeight * 1000) / 10).toFixed(1) + '%</bdi></span>' : '') + '</td><td class="hide-sm"></td></tr>' : '');
   return '<section class="card g97 hd98">' + head + '<div class="t97-wrap"><table class="t98"><caption class="sr-only">אחזקות</caption><thead><tr><th>נייר</th><th class="n">כמות</th><th class="n">מחיר</th><th class="n hide-sm">היום</th><th class="n">שווי</th><th>משקל</th><th class="n hide-sm">רווח על העלות</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
     (p.missing.length ? '<p class="caption">אין מחיר שוק ל־' + esc(p.missing.join(', ')) + ', ולכן הם לא נכנסים למשקל. "עדכון מחירים" מביא מחירי סגירה.</p>' : '') + '</section>';
@@ -13194,7 +13202,7 @@ function c98Lower(c) {
       (miss.length ? '<h3 class="step-h">מה חסר</h3><ul class="mini-list">' + miss.map((m) => '<li><span>' + esc(m.label) + '</span>' + ({ holdings: c98Btn('new-holding', 'הוספה', 'plus', { id: c.id }, 'btn-sm btn-ghost'), decisions: c98Btn('new-decision', 'הוספה', 'plus', { id: c.id }, 'btn-sm btn-ghost'), valuations: c98Btn('new-valuation', 'עדכון שווי', 'refresh', { id: c.id }, 'btn-sm btn-ghost') }[m.key] || c98Btn('edit-client', 'השלמה', 'edit', { id: c.id }, 'btn-sm btn-ghost')) + '</li>').join('') + '</ul>' : '') + '</section>' +
     '<section class="card g97"><div class="card-head"><div><h2>פעילות אחרונה</h2><p>' + (nm ? 'פגישה הבאה: ' + esc(nm.type) + ', ' + esc(fmtDate(nm.date)) + (nm.time ? ' ' + esc(nm.time) : '') : 'אין פגישה קבועה') + '</p></div><button class="btn btn-sm btn-ghost" data-act="client-tab" data-v="timeline">הכול</button></div>' + activityHtml(c, 8) + '</section></div>' +
     '<div class="g97-b"><section class="card g97"><div class="card-head"><h2>פרטים</h2>' + c98Btn('edit-client', 'עריכה', 'edit', { id: c.id }, 'btn-sm btn-ghost') + '</div><dl class="dl">' +
-      [['איש קשר', c.contact], ['עיר', c.city], ['מקור', c.source], ['תחילת עבודה', fmtDate(c.startDate)], ['השקעה ראשונית', c.initialInvestment ? Calc.fmtShekel(c.initialInvestment) : ''], ['מודל תמחור', MODELS[c.pricingModel] || ''], ['קשר אחרון', fmtDate(lastContact(c))]].map((x) => '<div><dt>' + esc(x[0]) + '</dt><dd>' + esc(x[1] || '—') + '</dd></div>').join('') + clientDetailsV4(c) + '</dl>' +
+      [['איש קשר', c.contact], ['עיר', c.city], ['מקור', c.source], ['תחילת עבודה', fmtDate(c.startDate)], ['השקעה ראשונית', c.initialInvestment ? Calc.fmtShekel(c.initialInvestment) : ''], ['מודל תמחור', MODELS[c.pricingModel] || ''], ['קשר אחרון', fmtDate(lastContact(c))]].filter((x) => x[1]).map((x) => '<div><dt>' + esc(x[0]) + '</dt><dd>' + esc(x[1]) + '</dd></div>').join('') + clientDetailsV4(c).replace(/<div><dt>[^<]*<\/dt><dd>—<\/dd><\/div>/g, '') + '</dl>' +
       (c.startDateEstimated ? '<p class="note note-warn small" style="margin-top:10px">תאריך ההתחלה הוא הערכה – לאמת</p>' : '') +
       (c.notes ? '<p style="margin-top:12px;white-space:pre-wrap">' + esc(c.notes) + '</p>' : '') + '<p class="caption">' + esc(valueSourceText(c)) + '</p></section>' +
     '<section class="card g97"><div class="card-head"><div><h2>תשואה חודשית</h2><p>' + esc(valueSourceText(c)) + '</p></div>' + c98Btn('new-valuation', 'עדכון שווי', 'plus', { id: c.id }, 'btn-sm') + '</div>' + returnsTableHtml(c, perf) + '</section></div>' +
@@ -13202,7 +13210,7 @@ function c98Lower(c) {
 }
 function c98Overview(c) {
   const vn = valueNowOf(c);
-  return c98Partial(c, vn) + intakeBannerHtml(c) + '<div class="cl98-top">' + c98Value(c) + c98Split(c) + '</div>' + c98Kpis(c) + c98Holdings(c) + c98Lower(c);
+  return c98Partial(c, vn) + c98Cash(c, vn) + intakeBannerHtml(c) + '<div class="cl98-top">' + c98Value(c) + c98Split(c) + '</div>' + c98Kpis(c) + c98Holdings(c) + c98Lower(c);
 }
 const viewClient97b = VIEWS.client;
 function viewClient98() {
@@ -13221,5 +13229,49 @@ Object.assign(actions, {
   'c98-range': (el) => { UI.c98.range = Calc.CLIENT_RANGES.some((x) => x[0] === el.dataset.v) ? el.dataset.v : '365'; render(); }
 });
 Object.assign(window.ioApp, { v98: { viewClient98, c98Menu, c98MenuBody, partialOf, oldView: () => viewClient97b() } });
+
+/* ================= v9.8.1: the mail and money screens in the v9.7 look, and a wheel that feels like a phone picker ================= */
+// Only the header, a KPI row and CSS change; the screens below them (folders, list, reading pane, the money blocks) are the same
+// HTML with the same actions, so nothing new writes or sends.
+const pg98Head = (h) => h.replace('<header class="page-head">', '<header class="page-head pg98">');
+// a KPI card that runs an existing action (the folder buttons of the inbox) instead of navigating
+const k98Act = (o, act, v) => k97(o).replace(/^<div /, '<button type="button" data-act="' + esc(act) + '" data-v="' + esc(v) + '" ').replace(/<\/div>$/, '</button>');
+const mail98Done = (m) => m.status === 'done' || m.status === 'booked' || m.status === 'ignored';
+function inbox98Kpis() {
+  const base = inboxBase(), open = base.filter((m) => !mail98Done(m));
+  const act = base.filter((m) => v8MailInFolder(m, 'v8:action')).length, hi = open.filter((m) => m.importance === 'high').length;
+  const cl = open.filter((m) => m.clientId && clientById(m.clientId)).length, inb = base.filter(Calc.mailInInbox).length;
+  return '<section class="k97-row k98m" aria-label="מדדי המיילים">' +
+    k98Act({ label: 'פתוחים', ico: 'mail', color: 'gold', count: { v: open.length, kind: 'num' }, sub: 'מתוך ' + base.length + ' מיילים עסקיים' }, 'inbox-folder', 'all') +
+    k98Act({ label: 'דורש פעולה', ico: 'alert', color: 'rose', count: { v: act, kind: 'num' }, sub: hi ? hi + ' פתוחים מסומנים חשוב' : 'אין מיילים חשובים פתוחים' }, 'inbox-folder', 'v8:action') +
+    k97({ label: 'מלקוחות', ico: 'clients', color: 'violet', count: { v: cl, kind: 'num' }, sub: 'פתוחים ומשויכים ללקוח' }) +
+    k98Act({ label: 'דואר נכנס', ico: 'inbox', color: 'teal', count: { v: inb, kind: 'num' }, sub: 'בתיקיית הדואר הנכנס' }, 'inbox-folder', 'inbox') + '</section>';
+}
+const inbox98Prev = VIEWS.inbox, money98Prev = VIEWS.mailmoney;
+function viewInbox98() {
+  let h = pg98Head(inbox98Prev());
+  const i = h.indexOf('</header>');
+  if (i >= 0 && S.mail.length) h = h.slice(0, i + 9) + inbox98Kpis() + h.slice(i + 9);
+  return h.replace('<div class="inbox-v7">', '<div class="inbox-v7 ib98">');
+}
+function viewMoney98() {
+  return pg98Head(money98Prev()).replace('<section class="kpis kpis-5"', '<section class="kpis kpis-5 kp98"').replace('<div class="money-grid">', '<div class="money-grid mg98">');
+}
+if (!PortalMode.on) Object.assign(VIEWS, { inbox: viewInbox98, mailmoney: viewMoney98 });
+
+/* ---- the wheel: a short tick when the item in the middle changes ---- */
+// Android: navigator.vibrate. iPhone (Safari 18 and later): toggling a hidden iOS switch gives the system tick; elsewhere nothing happens.
+let tick98El = null;
+function tick98() {
+  try {
+    if (navigator.vibrate) { navigator.vibrate(8); return; }
+    if (!tick98El && document.createElement) {
+      tick98El = document.createElement('label'); tick98El.className = 'tick98'; tick98El.setAttribute('aria-hidden', 'true');
+      tick98El.innerHTML = '<input type="checkbox" switch tabindex="-1">'; document.body.appendChild(tick98El);
+    }
+    if (tick98El && tick98El.click) tick98El.click();
+  } catch (e) { /* no haptics here */ }
+}
+Object.assign(window.ioApp, { v981: { viewInbox98, viewMoney98, inbox98Kpis, tick98, prev: { inbox: inbox98Prev, money: money98Prev } } });
 
 }
