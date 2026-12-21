@@ -1,5 +1,5 @@
-/* IO Capital PWA c84ebe4a95 */
-(typeof globalThis !== "undefined" ? globalThis : window).IOP = Object.assign((typeof globalThis !== "undefined" ? globalThis : window).IOP || {}, { BUILD: "c84ebe4a95" });
+/* IO Capital PWA 3dac652eb6 */
+(typeof globalThis !== "undefined" ? globalThis : window).IOP = Object.assign((typeof globalThis !== "undefined" ? globalThis : window).IOP || {}, { BUILD: "3dac652eb6" });
 /* ---- backend/supabase/functions/_shared (bundled) ---- */
 (function (G) {
 "use strict";
@@ -2309,7 +2309,23 @@ const out = {};
     '.pwa-btn.lg98-fid{gap:10px;border-radius:999px;background:linear-gradient(145deg,#112657,#0B1C44);border-color:rgba(227,200,134,.35);box-shadow:-5px -5px 14px rgba(46,82,156,.16),7px 8px 18px rgba(1,6,20,.5)}.lg98-fid svg{width:24px;height:24px}',
     '.lg98-dots{display:flex;gap:6px;justify-content:center;margin:14px 0 0}.lg98-dots i{width:7px;height:7px;border-radius:50%;background:rgba(227,200,134,.25)}.lg98-dots i.on{width:20px;border-radius:5px;background:#E3C886}',
     '.lg98 .pwa-link{display:block;margin:6px auto 0;text-decoration:none;color:#B9C2D6}.lg98 .pwa-link:hover{color:#E3C886}',
-    '@media (prefers-reduced-motion:reduce){.lg98-ring .ar{transition:none}.lg98-ring.spin .ar{animation:none}}'
+    '@media (prefers-reduced-motion:reduce){.lg98-ring .ar{transition:none}.lg98-ring.spin .ar{animation:none}}',
+    // v9.9 login: deep space with the globe and the IO logo from the banner (icons/bg-space.jpg), the card is frosted glass under it
+    '.pwa-ov.sp99{background:#030612 url("icons/bg-space.jpg") center top/cover no-repeat}',
+    '.pwa-ov.sp99 .pwa-card.lg98c{margin-top:clamp(150px,29vh,290px);background:linear-gradient(160deg,rgba(22,40,90,.52),rgba(8,18,46,.62));border-color:rgba(227,200,134,.2);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 24px 60px rgba(0,0,0,.55)}',
+    '@supports ((backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px))){.pwa-ov.sp99 .pwa-card.lg98c{-webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%)}}',
+    '@supports not ((backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px))){.pwa-ov.sp99 .pwa-card.lg98c{background:rgba(10,22,54,.92)}}',
+    '.pwa-ov.sp99 .lg98-ring{width:132px;height:132px;margin-top:-4px}.pwa-ov.sp99 .lg98-in-ring{width:92px;height:92px}.pwa-ov.sp99 .lg98-in-ring img{width:64px;height:64px}',
+    '@media (min-aspect-ratio:4/5){.pwa-ov.sp99{background-size:auto 190vh;background-position:center -18vh}.pwa-ov.sp99 .pwa-card.lg98c{margin-top:max(24vh,120px)}}',
+    // v9.9 the aurora sky (aurora.js): the canvas sits under the login overlay, which turns see-through; the card forms out of light
+    '#pwa-sky{position:fixed;inset:0;width:100%;height:100%;z-index:2147482990;pointer-events:none;transform-origin:50% 40%}#pwa-sky.out{opacity:0;filter:blur(14px) saturate(160%) brightness(1.4);transform:scale(1.08);transition:opacity 1.3s ease,filter 1.3s ease,transform 1.3s ease}',
+    '.pwa-ov.sp99.sky99{background:transparent}.pwa-ov.sky99 .pwa-card.lg98c{margin-top:clamp(120px,24vh,240px);background:linear-gradient(155deg,rgba(255,255,255,.13),rgba(255,255,255,.03) 45%,rgba(120,255,220,.05)),rgba(6,14,34,.38);border:1px solid rgba(200,255,240,.24);box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 0 0 1px rgba(255,255,255,.04),0 30px 80px rgba(0,0,0,.5),0 0 60px rgba(80,255,210,.08)}.pwa-ov.sky99 .lg98-field{background:rgba(2,8,22,.45);box-shadow:inset 0 1px 6px rgba(0,0,0,.45),0 0 0 1px rgba(200,255,240,.12)}.pwa-ov.sky99 .pwa-btn.lg98-fid{background:rgba(255,255,255,.07);border-color:rgba(200,255,240,.28)}',
+    '.pwa-card.form99{animation:lg99form 1.3s cubic-bezier(.2,.8,.2,1) .35s both}.pwa-ov.melt99 .pwa-card{opacity:0;filter:blur(12px) brightness(2.4);transform:scale(1.05);transition:opacity .55s ease,filter .55s ease,transform .6s ease}',
+    '@keyframes lg99form{0%{opacity:0;clip-path:inset(49% 2% 49% 2% round 30px);filter:blur(10px) brightness(2.6)}45%{opacity:1;clip-path:inset(0 0 0 0 round 30px);filter:blur(4px) brightness(1.6)}100%{opacity:1;clip-path:inset(0 0 0 0 round 30px);filter:none}}',
+    '.pwa-card.shake99{animation:lg99shake .45s ease}@keyframes lg99shake{20%{transform:translateX(-9px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(3px)}}',
+    '.pwa-welcome{position:fixed;inset:0;z-index:2147483500;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;pointer-events:none;font-family:Heebo,system-ui,sans-serif;animation:lg99hi .9s cubic-bezier(.2,.8,.2,1) .35s both;transition:opacity 1.1s ease,transform 1.1s ease}.pwa-welcome b{font-size:38px;font-weight:700;color:#FFF7DE;text-shadow:0 0 18px rgba(255,236,170,.9),0 0 50px rgba(120,255,220,.55)}.pwa-welcome span{font-size:13px;letter-spacing:.45em;color:#E3C886;text-shadow:0 0 12px rgba(227,200,122,.7)}.pwa-welcome.out{opacity:0;transform:translateY(-14px)}',
+    '@keyframes lg99hi{from{opacity:0;transform:scale(.9);filter:blur(8px)}to{opacity:1;transform:none;filter:none}}',
+    '@media (prefers-reduced-motion:reduce){.pwa-card.form99,.pwa-card.shake99,.pwa-welcome{animation:none}#pwa-sky.out,.pwa-welcome,.pwa-ov.melt99 .pwa-card{transition:none;filter:none;transform:none}}'
   ].join('\n');
 
   // prices: alpha-engine by default (free, no key); Finnhub / Twelve Data with the owner's own key, kept on this phone only
@@ -2527,6 +2543,179 @@ const out = {};
   IOP.UI = { esc, CSS, LOGIN_SCREENS, settingsHtmlFor, SCREENS, IDLE_CHOICES, IDLE_DEFAULT, hhmm, stamp, reportHtml, dataHtml, pricesHtml, passkeyHtml, installHtml };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
+/* ---- aurora.js ---- */
+/* IO Capital PWA · v9.9 the login sky: a living aurora over dark peaks and a still lake, drawn on one canvas behind the login
+   card. It opens in a burst of light that settles into calm green and teal curtains while the card forms out of the light;
+   a wrong passphrase turns the sky red for a moment; a good one (passphrase or Face ID) breaks the card into sparks, floods the
+   sky with colour and a white bloom, says "ברוך שובך", and then the whole sky melts away into the app behind it.
+   Nothing here reads or sends anything; it only draws. Phones: at most 30 frames a second, at most 1.5× pixels, a cheap glow
+   from a small copy, it stops while the page is hidden, and with "reduce motion" it draws still frames only.
+   Without canvas it does nothing and the space picture behind the card stays. */
+(function (G) {
+  'use strict';
+  const IOP = G.IOP = G.IOP || {};
+  const doc = G.document;
+  // four curtains each: [r, g, b]
+  const MOODS = {
+    calm: [[60, 255, 190], [40, 210, 230], [120, 255, 170], [150, 110, 255]],
+    error: [[255, 84, 70], [255, 140, 60], [255, 60, 110], [255, 170, 90]],
+    success: [[255, 120, 220], [90, 230, 255], [130, 255, 160], [255, 214, 130]]
+  };
+  const now = () => (G.performance && G.performance.now ? G.performance.now() : Date.now());
+  let cv = null, cx = null, sm = null, smx = null, raf = 0, last = 0, t0 = 0, W = 0, H = 0, dpr = 1, running = false, still = false;
+  let pal = MOODS.success.map((c) => c.slice()), target = MOODS.calm, moodUntil = 0, boost = 1, flash = 0.55, wonAt = 0, fadeTimer = 0;
+  let stars = [], peaks = [], sprites = {}, parts = [], meteor = null, note = null;
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const reduce = () => !!(G.matchMedia && G.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const canDraw = () => !!(doc && doc.createElement && G.requestAnimationFrame && (function () { try { const c = doc.createElement('canvas'); return !!(c && c.getContext && c.getContext('2d')); } catch (e) { return false; } })());
+  const rgb = (c, a) => 'rgba(' + Math.round(c[0]) + ',' + Math.round(c[1]) + ',' + Math.round(c[2]) + ',' + (a == null ? 1 : a) + ')';
+
+  // one ray of light: bright near its top, fading down; tinted per curtain and added with "lighter"
+  function strip() {
+    const s = doc.createElement('canvas'); s.width = 4; s.height = 256;
+    const g = s.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256);
+    gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.08, 'rgba(255,255,255,.95)'); gr.addColorStop(0.3, 'rgba(255,255,255,.55)'); gr.addColorStop(0.7, 'rgba(255,255,255,.14)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 4, 256); return s;
+  }
+  function tint(c) {
+    const s = doc.createElement('canvas'); s.width = 4; s.height = 256; const g = s.getContext('2d');
+    g.drawImage(sprites.base, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = rgb(c); g.fillRect(0, 0, 4, 256); return s;
+  }
+  function size() {
+    dpr = Math.min(1.5, G.devicePixelRatio || 1); W = G.innerWidth || 390; H = G.innerHeight || 844;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    sm.width = Math.max(8, Math.round(W / 7)); sm.height = Math.max(8, Math.round(H / 7));
+    stars = []; for (let i = 0; i < Math.round(W * H / 1500); i++) stars.push({ x: Math.random() * W, y: Math.random() * H * 0.7, r: Math.random() < 0.05 ? 1.6 : Math.random() < 0.3 ? 1 : 0.6, p: Math.random() * 6.28, s: rnd(0.6, 1.8) });
+    // a low row of sharp peaks, like a far range, with a nearer darker one
+    peaks = [0, 1].map((j) => { const pts = [], n = 14 + j * 6; for (let i = 0; i <= n; i++) pts.push([i / n + rnd(-0.015, 0.015), (i % 2 ? rnd(0.55, 1) : rnd(0.15, 0.45)) * (j ? 0.75 : 1)]); return pts; });
+  }
+  const horizon = () => H * 0.76;
+  function sky(t) {
+    const hz = horizon();
+    const bg = cx.createLinearGradient(0, 0, 0, hz); bg.addColorStop(0, '#01030B'); bg.addColorStop(0.55, '#04102A'); bg.addColorStop(1, '#0A1E3E');
+    cx.globalCompositeOperation = 'source-over'; cx.globalAlpha = 1; cx.fillStyle = bg; cx.fillRect(0, 0, W, hz);
+    cx.fillStyle = '#E4ECFF';
+    stars.forEach((s) => { cx.globalAlpha = 0.25 + 0.6 * Math.abs(Math.sin(t * 0.0011 * s.s + s.p)); cx.fillRect(s.x, s.y, s.r, s.r); });
+    // the curtains: rays across the width, their tops on a slow wave, brighter in drifting streaks
+    const key = pal.map((c) => c.map((v) => Math.round(v / 4)).join(',')).join('|');
+    if (key !== sprites.key) { sprites.key = key; sprites.tints = pal.map(tint); }
+    cx.globalCompositeOperation = 'lighter';
+    const step = Math.max(3, Math.round(W / 120)), lift = 1 + boost * 0.9;
+    for (let b = 0; b < 4; b++) {
+      const base = hz * (0.05 + b * 0.075), amp = hz * (0.05 + b * 0.02), sp = 0.00016 + b * 0.00005, len = hz * (0.5 - b * 0.05) * lift;
+      for (let x = -step; x < W + step; x += step) {
+        const u = x / W, ph = t * sp;
+        const top = base + amp * (Math.sin(u * (2.6 + b) + ph * 6) * 0.65 + Math.sin(u * (7.1 - b) - ph * 9) * 0.35) - boost * hz * 0.04;
+        const streak = 0.5 + 0.5 * Math.sin(x * 0.29 + ph * 22 + b * 1.7) * Math.sin(x * 0.083 - ph * 11);
+        const env = 0.35 + 0.65 * Math.max(0, Math.sin(u * (3.3 + b * 1.4) + ph * 7 + b * 2.1));
+        const a = Math.min(0.62, (0.05 + 0.2 * streak * env) * (1 + boost * 2.2));
+        const h = len * (0.55 + 0.45 * streak);
+        cx.globalAlpha = a; cx.drawImage(sprites.tints[b], x, top, step + 1.2, Math.max(24, h));
+      }
+    }
+    // a cheap glow: a tiny copy of the sky added back, scaled up (soft, like a bloom)
+    smx.globalCompositeOperation = 'source-over'; smx.globalAlpha = 1; smx.clearRect(0, 0, sm.width, sm.height); smx.drawImage(cv, 0, 0, sm.width, sm.height);
+    cx.globalAlpha = Math.min(0.95, 0.45 + boost * 0.5); cx.drawImage(sm, 0, 0, W, hz + 20);
+    cx.globalAlpha = 1;
+    if (meteor) { const m = meteor, k = (t - m.t) / 800; if (k > 1) meteor = null; else { const g = cx.createLinearGradient(m.x + m.dx * (k - 0.18), m.y + m.dy * (k - 0.18), m.x + m.dx * k, m.y + m.dy * k); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(255,255,255,' + (0.9 * (1 - k)) + ')'); cx.strokeStyle = g; cx.lineWidth = 1.6; cx.beginPath(); cx.moveTo(m.x + m.dx * (k - 0.18), m.y + m.dy * (k - 0.18)); cx.lineTo(m.x + m.dx * k, m.y + m.dy * k); cx.stroke(); } }
+    else if (!still && Math.random() < 0.004) meteor = { t, x: rnd(W * 0.4, W * 1.1), y: rnd(0, hz * 0.25), dx: -rnd(W * 0.35, W * 0.7), dy: rnd(hz * 0.12, hz * 0.25) };
+    // the peaks, dark against the light, with a faint rim where the aurora catches them
+    cx.globalCompositeOperation = 'source-over';
+    peaks.forEach((pts, j) => {
+      const hgt = H * (j ? 0.055 : 0.085);
+      cx.fillStyle = j ? '#01040C' : '#040B1C'; cx.beginPath(); cx.moveTo(0, hz);
+      pts.forEach((p) => cx.lineTo(p[0] * W, hz - p[1] * hgt)); cx.lineTo(W, hz); cx.closePath(); cx.fill();
+      if (!j) { cx.strokeStyle = rgb(pal[0], Math.min(1, 0.18 + boost * 0.25)); cx.lineWidth = 1; cx.beginPath(); pts.forEach((p, i) => (i ? cx.lineTo(p[0] * W, hz - p[1] * hgt) : cx.moveTo(p[0] * W, hz - p[1] * hgt))); cx.stroke(); }
+    });
+  }
+  function lake() {
+    const hz = horizon(), lh = H - hz;
+    cx.save(); cx.globalAlpha = 0.42; cx.translate(0, hz * 2); cx.scale(1, -1);
+    cx.drawImage(cv, 0, Math.max(0, (hz - lh) * dpr), W * dpr, lh * dpr, 0, hz - lh, W, lh); cx.restore();
+    const w = cx.createLinearGradient(0, hz, 0, H); w.addColorStop(0, 'rgba(4,12,30,.15)'); w.addColorStop(1, 'rgba(1,4,12,.92)');
+    cx.fillStyle = w; cx.fillRect(0, hz, W, lh);
+    cx.fillStyle = 'rgba(190,230,255,.07)'; for (let y = hz + 3; y < H; y += 6) cx.fillRect(0, y, W, 1);
+  }
+  function sparks(t) {
+    if (!parts.length) return;
+    cx.globalCompositeOperation = 'lighter';
+    parts = parts.filter((p) => {
+      if (t < p.t0) return true;
+      const k = Math.min(1, (t - p.t0) / p.d); if (k >= 1) return false;
+      const e = p.burst ? 1 - Math.pow(1 - k, 2) : 1 - Math.pow(1 - k, 3), x = p.x0 + (p.x1 - p.x0) * e, y = p.y0 + (p.y1 - p.y0) * e;
+      const tw = 0.6 + 0.4 * Math.sin(t * 0.03 + p.ph);
+      cx.globalAlpha = Math.max(0, Math.min(1, (p.burst ? 1 - k : Math.min(1, k * 1.8) * (1 - k * 0.5)) * tw)); cx.fillStyle = p.c; cx.fillRect(x - p.s / 2, y - p.s / 2, p.s, p.s); return true;
+    });
+    cx.globalAlpha = 1; cx.globalCompositeOperation = 'source-over';
+  }
+  function frame(t) {
+    raf = 0; if (!running) return;
+    if (doc.hidden) { raf = G.requestAnimationFrame(frame); return; }
+    if (t - last < 33) { raf = G.requestAnimationFrame(frame); return; } // about 30 frames a second
+    last = t;
+    if (moodUntil && t > moodUntil) { target = MOODS.calm; moodUntil = 0; }
+    const ease = wonAt ? 0.14 : 0.05;
+    pal = pal.map((c, i) => c.map((v, j) => v + (target[i][j] - v) * ease));
+    boost += ((wonAt ? 1.25 : 0) - boost) * (wonAt ? 0.12 : 0.03);
+    if (wonAt) { const k = (t - wonAt) / 1000; flash = k < 0.35 ? Math.max(0, k) / 0.35 * 0.85 : Math.max(0, 0.85 - (k - 0.35) * 0.9); } else flash *= 0.94;
+    sky(t - t0); lake(); sparks(t);
+    if (flash > 0.01) { cx.globalCompositeOperation = 'source-over'; cx.globalAlpha = Math.min(1, flash); cx.fillStyle = '#FFFFFF'; cx.fillRect(0, 0, W, H); cx.globalAlpha = 1; }
+    if (!still) raf = G.requestAnimationFrame(frame);
+  }
+  // sparks that fly in from the sky to the card's edge, so the card "forms out of the light"
+  function gather(el) {
+    if (!el || !el.getBoundingClientRect || still) return;
+    const r = el.getBoundingClientRect(), n0 = now();
+    for (let i = 0; i < 220; i++) {
+      const side = i % 4, f = Math.random(), x1 = side < 2 ? r.left + f * r.width : (side === 2 ? r.left : r.right), y1 = side < 2 ? (side === 0 ? r.top : r.bottom) : r.top + f * r.height;
+      parts.push({ x0: rnd(0, W), y0: rnd(0, horizon() * 0.55), x1, y1, t0: n0 + rnd(0, 420), d: rnd(700, 1150), s: Math.random() < 0.2 ? 2.4 : 1.5, ph: rnd(0, 6.28), c: rgb(i % 5 ? pal[i % 4] : [255, 255, 255]) });
+    }
+  }
+  // the card breaks into sparks that rise into the sky
+  function shatter(el) {
+    if (!el || !el.getBoundingClientRect || still) return;
+    const r = el.getBoundingClientRect(), n0 = now(), cols = MOODS.success.concat([[255, 255, 255]]);
+    for (let i = 0; i < 420; i++) {
+      const x0 = r.left + Math.random() * r.width, y0 = r.top + Math.random() * r.height;
+      parts.push({ x0, y0, x1: x0 + rnd(-70, 70), y1: y0 - rnd(120, Math.max(200, r.top + 120)), t0: n0 + (y0 - r.top) / Math.max(1, r.height) * 260, d: rnd(900, 1500), s: Math.random() < 0.25 ? 2.6 : 1.6, ph: rnd(0, 6.28), c: rgb(cols[i % cols.length]), burst: true });
+    }
+  }
+  function start() {
+    if (running) return true;
+    if (!canDraw()) return false;
+    cv = doc.getElementById('pwa-sky');
+    if (!cv) { cv = doc.createElement('canvas'); cv.id = 'pwa-sky'; cv.setAttribute('aria-hidden', 'true'); doc.body.appendChild(cv); }
+    cv.className = ''; cx = cv.getContext('2d'); sm = doc.createElement('canvas'); smx = sm.getContext('2d');
+    sprites = { base: strip(), key: '' }; still = reduce(); running = true; t0 = now(); wonAt = 0; moodUntil = 0; parts = []; fadeTimer = 0;
+    // it opens in a burst of colour that settles into the calm curtains (still frames start calm)
+    pal = (still ? MOODS.calm : MOODS.success).map((c) => c.slice()); target = MOODS.calm; boost = still ? 0 : 1; flash = still ? 0 : 0.55;
+    size(); if (!start.bound) { start.bound = true; G.addEventListener('resize', () => { if (running) { size(); if (still) frame(now() + 99); } }); }
+    if (still) { last = -99; frame(now()); } else raf = G.requestAnimationFrame(frame);
+    return true;
+  }
+  function stop(fade) {
+    if (!cv) return;
+    const done = () => { running = false; if (raf) G.cancelAnimationFrame(raf); raf = 0; parts = []; wonAt = 0; if (cv && cv.parentNode) cv.parentNode.removeChild(cv); cv = null; if (note && note.parentNode) note.parentNode.removeChild(note); note = null; fadeTimer = 0; };
+    if (!fade || still) { done(); return; }
+    if (fadeTimer) return;
+    // after a good sign-in the sky first shows its burst, then the whole of it melts away into the app behind
+    const wait = wonAt ? Math.max(0, wonAt + 1250 - now()) : 0;
+    fadeTimer = G.setTimeout(() => { if (cv) cv.className = 'out'; if (note) note.className = 'pwa-welcome out'; G.setTimeout(done, 1300); }, wait) || 1;
+  }
+  // moods: 'form' gathers the card out of light; 'error' turns the sky red for a moment; 'success' (see the top)
+  function mood(m, el) {
+    if (!running) return;
+    if (m === 'error') { target = MOODS.error; moodUntil = now() + 1700; flash = still ? 0 : 0.12; }
+    if (m === 'form') gather(el);
+    if (m === 'success') {
+      target = MOODS.success; moodUntil = 0; wonAt = now(); shatter(el);
+      if (doc.createElement && !note) { note = doc.createElement('div'); note.className = 'pwa-welcome'; note.setAttribute('role', 'status'); note.innerHTML = '<b>ברוך שובך</b><span>IO CAPITAL</span>'; doc.body.appendChild(note); }
+    }
+    if (still) frame(now() + 99);
+  }
+  IOP.aurora = { start, stop, mood, running: () => running, MOODS };
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
 /* ---- shim.js ---- */
 /* IO Capital PWA · glue: defines window.claude = { use(name) } before the app script runs, outside claude.ai only,
    shows the lock / first-run screens, loads the app (app.js) after the vault is unlocked, auto-locks when idle,
@@ -2644,11 +2833,27 @@ const out = {};
     let ov = $('#pwa-lock');
     if (!ov) { ov = doc.createElement('div'); ov.id = 'pwa-lock'; ov.className = 'pwa-ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-labelledby', 'pwaTitle'); doc.body.appendChild(ov); }
     ov.hidden = false;
-    ov.innerHTML = '<div class="pwa-card' + ((UI.LOGIN_SCREENS || []).indexOf(name) >= 0 ? ' lg98c' : '') + '">' + UI.SCREENS[name](screenOpts) + '</div>';
+    const login98 = (UI.LOGIN_SCREENS || []).indexOf(name) >= 0;
+    if (ov.classList) ov.classList[login98 ? 'add' : 'remove']('sp99'); // v9.9: the space background on the login screens
+    // v9.9: the living aurora behind the login screens (aurora.js); the card forms out of its light the first time
+    const sky = IOP.aurora, fresh = login98 && sky && !sky.running() && sky.start();
+    if (!login98 && sky && sky.running()) sky.stop(false);
+    if (!login98 && ov.classList) ov.classList.remove('melt99');
+    const skyOn = login98 && sky && sky.running();
+    if (ov.classList) ov.classList[skyOn ? 'add' : 'remove']('sky99');
+    ov.innerHTML = '<div class="pwa-card' + (login98 ? ' lg98c' : '') + (fresh ? ' form99' : '') + (skyOn && screenOpts.err ? ' shake99' : '') + '">' + UI.SCREENS[name](screenOpts) + '</div>';
+    if (fresh) sky.mood('form', ov.querySelector('.pwa-card'));
+    if (skyOn && screenOpts.err) sky.mood('error');
     const f = ov.querySelector('input:not([type=checkbox]):not([type=file])'); if (f) setTimeout(() => f.focus(), 30);
     const main = $('#main'); if (main) main.setAttribute('aria-hidden', 'true');
   }
-  function hide() { const ov = $('#pwa-lock'); if (ov) { ov.hidden = true; ov.innerHTML = ''; } screen = ''; const main = $('#main'); if (main) main.removeAttribute('aria-hidden'); }
+  // v9.9: a good sign-in: the card breaks into light and the whole login screen melts into the app (aurora.js does the sky)
+  function skyWon() {
+    const ov = $('#pwa-lock'); if (!IOP.aurora || !IOP.aurora.running() || !ov) return;
+    IOP.aurora.mood('success', ov.querySelector('.pwa-card'));
+    if (ov.classList) ov.classList.add('melt99');
+  }
+  function hide() { const ov = $('#pwa-lock'); if (ov) { ov.hidden = true; ov.innerHTML = ''; } if (IOP.aurora && IOP.aurora.running()) IOP.aurora.stop(true); screen = ''; const main = $('#main'); if (main) main.removeAttribute('aria-hidden'); }
 
   /* ---------- the app ---------- */
   let booted = false, firstRun = false, restoreText = '', pkEnrolled = false, pkHeld = '';
@@ -2805,6 +3010,7 @@ const out = {};
       try { await vault.unlock(p); } catch (err) { show('unlock', { err: err.message || 'הפתיחה נכשלה', passkey: pkEnrolled }); return; }
       // v9.8: Face ID offered on the login screen; set up with one more tap, holding the passphrase only until then
       if (wantPk && passkey && pkSupported && !pkEnrolled) { pkHeld = p; show('pkoffer', {}); return; }
+      skyWon();
       openData();
     } else if (kind === 'sb-signin') {
       const email = String(($('#pwaSbE') || {}).value || '').trim(), code = String(($('#pwaSbC') || {}).value || '').trim();
@@ -3040,6 +3246,7 @@ const out = {};
     'passkey-unlock': async () => {
       show('busy', { text: 'פותח עם Face ID…' });
       try { await passkey.unlock(); } catch (e) { if (e.code === 'mismatch') { await passkey.remove().catch(() => {}); pkEnrolled = false; } show('unlock', { err: e.message, passkey: pkEnrolled }); return; }
+      skyWon();
       openData();
     },
     install: () => { const m = $('#moreSheet'); if (m) m.hidden = true; promptInstall(); },

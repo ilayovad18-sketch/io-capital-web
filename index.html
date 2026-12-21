@@ -1862,6 +1862,28 @@ th[aria-sort=ascending] .th97-i,th[aria-sort=descending] .th97-i{opacity:1;color
 .mw98-note{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px;font-size:13.5px;color:var(--muted)}.mw98-note svg{width:16px;height:16px;color:#5fbf7f}
 .wh98,.more-sheet{overscroll-behavior:contain}.wh98{touch-action:pan-y}
 @media (prefers-reduced-motion:reduce){.more-sheet > .mw98.anim{animation:none}.mw98 .wh98-i{transition:none}}
+
+/* ===== v9.9: one calm background behind every screen (dark theme): soft fields of the brand's gold and blue light, no text,
+   no numbers, so nothing competes with the data; glass over it. The login screens keep space with the IO logo (ui.js). ===== */
+:root:not([data-theme=light]){background:#030612;
+  --g97-glass:rgba(12,22,54,.56);--g97-glass-2:rgba(20,34,76,.62);--g97-line:rgba(255,255,255,.1);--g97-line-2:rgba(255,255,255,.2)}
+:root:not([data-theme=light]) body{background:transparent}
+:root:not([data-theme=light]) body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:linear-gradient(180deg,rgba(3,6,18,0) 0%,rgba(3,6,18,.22) 100%),url("icons/bg-aurora.jpg") center/cover no-repeat,#030612}
+@media (min-aspect-ratio:4/5){:root:not([data-theme=light]) body::after{background:linear-gradient(180deg,rgba(3,6,18,0) 0%,rgba(3,6,18,.22) 100%),url("icons/bg-aurora-wide.jpg") center/cover no-repeat,#030612}}
+/* glass: the panels let the picture through; on a phone the blur is left out (it costs scrolling), so the glass is a little darker */
+:root:not([data-theme=light]) .topbar{background:rgba(6,12,32,.5)}
+:root:not([data-theme=light]) .tabbar{background:rgba(6,12,32,.62)}
+:root:not([data-theme=light]) .side{background:rgba(8,15,40,.5)}
+:root:not([data-theme=light]) .modal{background:rgba(10,20,50,.86)}
+:root:not([data-theme=light]) .modal-back{background:rgba(2,5,16,.5)}
+:root:not([data-theme=light]) .more-sheet{background:rgba(10,20,50,.84)}
+:root:not([data-theme=light]) .table-wrap,:root:not([data-theme=light]) .rtable,:root:not([data-theme=light]) .ctile{background:rgba(4,8,26,.4)}
+@supports ((backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px))){
+  :root:not([data-theme=light]) .tabbar,:root:not([data-theme=light]) .more-sheet,:root:not([data-theme=light]) .modal{-webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%)}
+  :root:not([data-theme=light]) .more-sheet{background:rgba(10,20,50,.66)}:root:not([data-theme=light]) .modal{background:rgba(10,20,50,.72)}
+}
+@media print{:root:not([data-theme=light]) body::after{display:none}}
 </style>
 </head>
 <body>
@@ -1897,7 +1919,7 @@ th[aria-sort=ascending] .th97-i,th[aria-sort=descending] .th97-i{opacity:1;color
 <div class="tip" id="tip" hidden></div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <div class="offscreen" id="offscreen" aria-hidden="true"></div>
-<script src="config.js?v=c84ebe4a95"></script>
-<script src="shim.js?v=c84ebe4a95"></script>
+<script src="config.js?v=3dac652eb6"></script>
+<script src="shim.js?v=3dac652eb6"></script>
 </body>
 </html>
