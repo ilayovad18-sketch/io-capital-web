@@ -3110,7 +3110,8 @@ Object.assign(Calc, (() => {
     (x.alerts || []).filter((a) => a && a.level === 'high').forEach((a) => add('al:' + a.clientId + ':' + a.key, 'portfolio', 'high', a.text, a.clientName || '', 'portfolio', a.clientId));
     (x.mail || []).filter((m) => m && m.importance === 'high' && (m.status === 'new' || !m.status)).slice(0, 20).forEach((m) => add('ml:' + m.id, 'mail', 'high', 'מייל דחוף: ' + str(m.subject), str(m.from), 'inbox', ''));
     (x.mail || []).filter((m) => m && m.deadline && isDay(m.deadline) && isDay(x.today) && m.workStatus !== 'טופל' && diffDays(x.today, m.deadline) <= 2).forEach((m) => add('md:' + m.id, 'mail', 'medium', 'מועד במייל: ' + str(m.subject), 'עד ' + m.deadline, 'inbox', ''));
-    (x.responses || []).filter((r) => r && !r.seenAt && !r.redactedAt).forEach((r) => { const pf = Calc.responseRisk ? Calc.responseRisk(r).profile : null; add('qr:' + r.id, 'questionnaire', 'high', 'שאלון מולא: ' + str(r.name || (r.answers && r.answers.fullName)), (pf ? 'פרופיל ' + pf + ' · ' : '') + 'לקבוע פגישה', 'pipeline', ''); });
+    (x.responses || []).filter((r) => r && !r.seenAt && !r.redactedAt && (r.formId === 'landing' || r.source === 'landing-page')).forEach((r) => add('ld:' + r.id, 'lead', 'high', 'פנייה מדף הנחיתה: ' + str(r.name || (r.answers && r.answers.fullName)), 'להתקשר או לשלוח וואטסאפ', 'pipeline', ''));
+    (x.responses || []).filter((r) => r && !r.seenAt && !r.redactedAt && r.formId !== 'landing' && r.source !== 'landing-page').forEach((r) => { const pf = Calc.responseRisk ? Calc.responseRisk(r).profile : null; add('qr:' + r.id, 'questionnaire', 'high', 'שאלון מולא: ' + str(r.name || (r.answers && r.answers.fullName)), (pf ? 'פרופיל ' + pf + ' · ' : '') + 'לקבוע פגישה', 'pipeline', ''); });
     (x.meetings || []).forEach((m) => { const t = Date.parse(str(m.start)); if (isFinite(t) && t > x.now && t - x.now <= 3600000) add('mt:' + m.key, 'meeting', 'high', 'פגישה בעוד ' + Math.max(1, Math.round((t - x.now) / 60000)) + ' דקות', str(m.title), 'meetings', ''); });
     (x.invoices || []).filter((i) => i && Calc.invoiceStatus(i, x.today) === 'overdue').forEach((i) => add('iv:' + i.id, 'invoice', 'medium', 'חשבון באיחור: ' + str(i.clientName), Calc.moneyText(i.total, 2), 'billing', ''));
     if (num(x.pendingLedger) > 0) add('lg:pending:' + x.today, 'ledger', 'low', num(x.pendingLedger) + ' רישומי הכנסה / הוצאה מחכים לסיווג', 'הכנסות והוצאות', 'mailmoney', '');
@@ -3900,7 +3901,25 @@ Object.assign(Calc, (() => {
     return before.length ? [{ date: from, value: n0(before[before.length - 1].value) }].concat(inR) : inR;
   }
 
-  return { holdingsPartial, CLIENT_RANGES, rangePoints, HOME_RANGES, homeRange, homeRangeLabel, seriesDelta, seriesPeak, countSeries, newSince, todayProgress, relDay,
+  /* ---- v9.10: leads from the landing page (questionnaireResponses docs with formId "landing") ---- */
+  const LEAD_STATUSES = ['חדש', 'חזרתי אליו', 'נקבעה שיחה', 'לא רלוונטי'];
+  const isLead = (r) => !!r && (r.formId === 'landing' || r.source === 'landing-page');
+  const leadStatus = (r) => (r && LEAD_STATUSES.indexOf(r.leadStatus) >= 0 ? r.leadStatus : r && r.prospectId ? 'חזרתי אליו' : 'חדש');
+  // newest first, redacted ones out; filter 'open' = not 'לא רלוונטי'
+  function leadRows(list, filter) {
+    const rows = (list || []).filter((r) => isLead(r) && !r.redactedAt).sort((a, b) => String(b.receivedAt || b.createdAt || '').localeCompare(String(a.receivedAt || a.createdAt || '')));
+    return filter === 'new' ? rows.filter((r) => leadStatus(r) === 'חדש') : filter === 'open' ? rows.filter((r) => leadStatus(r) !== 'לא רלוונטי') : rows;
+  }
+  function leadStats(list, today) {
+    const rows = leadRows(list), by = {};
+    LEAD_STATUSES.forEach((s) => { by[s] = 0; });
+    rows.forEach((r) => { by[leadStatus(r)]++; });
+    const wk = isDay(today) ? addD(today, -6) : '';
+    return { total: rows.length, by, week: wk ? rows.filter((r) => String(r.receivedAt || r.createdAt || '').slice(0, 10) >= wk).length : 0, unseen: rows.filter((r) => !r.seenAt).length };
+  }
+  const leadText = (r, sig) => { const a = (r && r.answers) || {}, n = str(r && r.name || a.fullName).split(/\s+/)[0] || ''; return 'היי ' + n + ',\nתודה שהשארת פרטים באתר של IO Capital. אשמח לקבוע שיחת היכרות קצרה, בלי עלות ובלי התחייבות. מתי נוח לך לדבר' + (a.preferredTime ? ' (ציינת ' + a.preferredTime + ')' : '') + '?\n' + (str(sig) || 'IO Capital'); };
+
+  return { LEAD_STATUSES, isLead, leadStatus, leadRows, leadStats, leadText, holdingsPartial, CLIENT_RANGES, rangePoints, HOME_RANGES, homeRange, homeRangeLabel, seriesDelta, seriesPeak, countSeries, newSince, todayProgress, relDay,
     CLIENT_GROUPS, clientGroup, inGroup, sortClientRows, shareBars };
 })());
 // CALC-END
@@ -7320,7 +7339,7 @@ function bannerHtml() {
 }
 function navBadge(key) {
   const n = key === 'inbox' ? openMails().filter((m) => m.importance === 'high').length : key === 'whatsapp' ? waNewHigh().length : key === 'tasks' ? tasksDueNow().length
-    : key === 'prospects' ? S.prospects.filter((p) => p.status === 'חדש' || p.status === 'מילא').length : key === 'meetings' ? allEvents(todayStr(), todayStr()).length
+    : key === 'prospects' ? S.prospects.filter((p) => p.status === 'חדש' || p.status === 'מילא').length + (Calc.leadRows ? Calc.leadRows(S.questionnaireResponses, 'new').filter((r) => !r.prospectId).length : 0) : key === 'meetings' ? allEvents(todayStr(), todayStr()).length
     : key === 'workday' ? workdayItems().filter((x) => wdDone().indexOf(wdKey(x)) < 0 && x.prio <= 2).length : 0;
   return n ? '<span class="badge badge-gold">' + n + '</span>' : '';
 }
@@ -11354,7 +11373,7 @@ function viewMessaging() {
 }
 
 /* ---- the prospects page: v8 stages, questionnaire answers, referral sources, deletion on request ---- */
-const responses8 = () => S.questionnaireResponses.filter((r) => !r.redactedAt).sort((a, b) => String(b.receivedAt || '').localeCompare(String(a.receivedAt || '')));
+const responses8 = () => S.questionnaireResponses.filter((r) => !r.redactedAt && !Calc.isLead(r)).sort((a, b) => String(b.receivedAt || '').localeCompare(String(a.receivedAt || '')));
 // the public form keeps the contact at the top level (name, email, phone), older docs inside answers (Calc.responseContact)
 const prospectForResponse = (r) => Calc.matchResponse(r, S.prospects);
 // Supabase mode of the phone app (the data lives on the server): IOP.pwa.sb with dataMode "supabase"; null on claude.ai and in local mode
@@ -13337,5 +13356,104 @@ try {
   if (sh && typeof MutationObserver === 'function') new MutationObserver(() => { if (!sh.hidden && !/class="mw98/.test(sh.innerHTML)) mw98Open(sh, false); }).observe(sh, { childList: true });
 } catch (e) { /* no observer here */ }
 Object.assign(window.ioApp, { v982: { mw98Html, mw98Parse, mw98Open, MW98_GROUPS } });
+
+/* ================= v9.10: leads from the landing page, inside the prospects screen ================= */
+// The landing page's form posts to the "lead-submit" function, which stores a questionnaireResponses doc with
+// formId "landing" and pushes a count. Here they get their own card at the top of the prospects screen: who, how to
+// reach them, what they asked for, a status, and one tap to open a prospect. Nothing here sends anything by itself:
+// WhatsApp opens with a ready text, the phone button only dials.
+UI.v910 = UI.v910 || { filter: 'open' };
+const lead910 = (id) => S.questionnaireResponses.find((r) => r.id === id && Calc.isLead(r)) || null;
+const LEAD_CHIP = { 'חדש': 'c-gold', 'חזרתי אליו': 'c-teal', 'נקבעה שיחה': 'c-violet', 'לא רלוונטי': 'c-gray' };
+function lead910Save(r, patch) { saveItem('questionnaireResponses', Object.assign({}, r, patch, { updatedAt: nowIso() })); }
+// one quiet row per lead: who, when, what they asked about; a tap opens the wheel with everything you can do
+const LEAD_DOT = { 'חדש': 'gold', 'חזרתי אליו': 'teal', 'נקבעה שיחה': 'violet', 'לא רלוונטי': 'gray' };
+function lead910Row(r) {
+  const a = r.answers || {}, ct = Calc.responseContact(r), st = Calc.leadStatus(r), nm = ct.name || 'ללא שם';
+  const sub = [a.track && a.track !== 'עוד לא יודע' ? 'מסלול ' + a.track : '', a.clientType || '', a.preferredTime ? 'לחזור ב' + a.preferredTime : ''].filter(Boolean).join(' · ');
+  return '<li><button type="button" class="ld910r' + (r.seenAt ? '' : ' fresh') + '" data-act="v910-menu" data-id="' + esc(r.id) + '" aria-label="' + esc(nm + ', ' + st + '. פתיחת הפעולות') + '">' +
+    '<span class="ld910-av" aria-hidden="true">' + esc(nm.trim().charAt(0) || '?') + '</span>' +
+    '<span class="ld910-m"><b>' + esc(nm) + '</b><span>' + esc(sub || 'פנייה מדף הנחיתה') + '</span></span>' +
+    '<span class="ld910-e"><span class="ld910-st c-' + (LEAD_DOT[st] || 'gray') + '"><i aria-hidden="true"></i>' + esc(st) + '</span><span class="ld910-tm">' + esc(fmtStamp(r.receivedAt || r.createdAt)) + '</span></span></button></li>';
+}
+// leads per day over the last 14 days, as HTML bars (today in gold)
+function lead910Chart(all) {
+  const t = todayStr(), days = [];
+  for (let i = 13; i >= 0; i--) { const d = new Date(t + 'T12:00:00'); d.setDate(d.getDate() - i); days.push(isoOf(d)); }
+  const rows = Calc.leadRows(all), n = days.map((d) => rows.filter((r) => String(r.receivedAt || r.createdAt || '').slice(0, 10) === d).length), mx = Math.max(1, ...n);
+  return '<div class="ld910-ch" role="img" aria-label="' + esc('פניות ב־14 הימים האחרונים: ' + n.reduce((s, x) => s + x, 0)) + '">' + days.map((d, i) =>
+    '<span class="ld910-b' + (d === t ? ' now' : '') + '" title="' + esc(fmtShort(d) + ': ' + n[i]) + '"><i style="height:' + (n[i] ? Math.max(10, Math.round(n[i] / mx * 100)) : 3) + '%"></i></span>').join('') + '</div>' +
+    '<div class="ld910-ax small muted"><span>לפני שבועיים</span><span>היום</span></div>';
+}
+function leads910Html() {
+  const all = S.questionnaireResponses, stt = Calc.leadStats(all, todayStr()), rows = Calc.leadRows(all, UI.v910.filter);
+  const seg = '<div class="seg seg97" role="group" aria-label="סינון פניות">' + [['open', 'פתוחות'], ['new', 'חדשות'], ['all', 'הכול']].map((x) => '<button type="button" data-act="v910-filter" data-v="' + x[0] + '" aria-pressed="' + (UI.v910.filter === x[0]) + '">' + x[1] + '</button>').join('') + '</div>';
+  const nums = [['חדשות', stt.by['חדש'], 'gold'], ['השבוע', stt.week, 'teal'], ['נקבעה שיחה', stt.by['נקבעה שיחה'], 'violet']];
+  return '<section class="card g97 ld910-card" aria-label="פניות מדף הנחיתה"><div class="ld910-h"><div><h2>פניות מדף הנחיתה</h2><div class="ld910-n">' +
+      nums.map((x) => '<span class="c-' + x[2] + '"><b class="num">' + x[1] + '</b>' + esc(x[0]) + '</span>').join('') + '</div></div>' + seg + '</div>' +
+    (stt.total ? lead910Chart(all) : '') +
+    (rows.length ? '<ul class="ld910-l">' + rows.map(lead910Row).join('') + '</ul>' : '<div class="empty-v7">' + icon('funnel') + '<p>' + (stt.total ? 'אין פניות בסינון הזה.' : 'עוד אין פניות מדף הנחיתה. כשמישהו ישאיר פרטים, הפנייה תופיע כאן ותגיע התראה לטלפון.') + '</p></div>') + '</section>';
+}
+// the wheel for one lead: the details on top, then contact, status and management in one picker
+function lead910MenuBody(r) {
+  const a = r.answers || {}, ct = Calc.responseContact(r), st = Calc.leadStatus(r), tel = Calc.normPhone(ct.phone || ''), p = r.prospectId ? prospectById(r.prospectId) : Calc.matchResponse(r, S.prospects);
+  const it = (g, act, label, ico, data, sub, cls) => '<button type="button" class="wh98-i' + (cls ? ' ' + cls : '') + '" data-close data-g="' + g + '" data-act="' + act + '"' + Object.keys(data || {}).map((k) => ' data-' + k + '="' + esc(data[k]) + '"').join('') + '><span class="m98-ico" aria-hidden="true">' + icon(ico) + '</span><span class="m98-t"><b>' + esc(label) + '</b>' + (sub ? '<span>' + esc(sub) + '</span>' : '') + '</span></button>';
+  const items = [];
+  if (tel) items.push(it(0, 'v910-wa', 'וואטסאפ', 'chat', { id: r.id }, 'נפתח עם הודעה מוכנה, אתה לוחץ שליחה'), it(0, 'v910-tel', 'חיוג', 'phone', { id: r.id }, ct.phone));
+  if (ct.email) items.push(it(0, 'v910-mail', 'מייל', 'mail', { id: r.id }, 'טיוטה לעריכה לפני שליחה'));
+  Calc.LEAD_STATUSES.filter((s) => s !== st).forEach((s) => items.push(it(1, 'v910-st', s, s === 'לא רלוונטי' ? 'close' : s === 'נקבעה שיחה' ? 'calendar' : s === 'חדש' ? 'refresh' : 'check', { id: r.id, v: s }, 'סימון הפנייה')));
+  if (!(p && r.prospectId)) items.push(it(2, 'v910-open', p ? 'שיוך ל' + p.name : 'לקוח פוטנציאלי', 'funnel', { id: r.id }, p ? 'הפנייה תצורף לכרטיס שלו' : 'נפתח בשלב "פנייה", ההודעה נכנסת להערות'));
+  else items.push(it(2, 'v8-go', 'לכרטיס של ' + p.name, 'funnel', { v: 'prospects' }, 'כבר לקוח פוטנציאלי'));
+  items.push(it(2, 'v9-resp-erase', 'מחיקה לבקשת הפונה', 'trash', { id: r.id }, 'עם אישור לפני המחיקה', 'm98-del'));
+  const facts = [['טלפון', ct.phone, 1], ['מייל', ct.email, 1], ['פונה בתור', a.clientType], ['מסלול', a.track], ['לחזור', a.preferredTime], ['התקבל', fmtStamp(r.receivedAt || r.createdAt)]].filter((x) => x[1]);
+  return '<dl class="ld910-kv">' + facts.map((x) => '<div><dt>' + esc(x[0]) + '</dt><dd>' + (x[2] ? '<bdi dir="ltr">' + esc(x[1]) + '</bdi>' : esc(x[1])) + '</dd></div>').join('') + '</dl>' +
+    (a.message ? '<p class="ld910-msg">' + esc(a.message) + '</p>' : '') +
+    '<div class="wh98-g" role="group" aria-label="קבוצות">' + ['קשר', 'סטטוס', 'ניהול'].map((g, i) => '<button type="button" class="wh98-j" data-g="' + i + '" aria-pressed="' + (i === 0) + '">' + g + '</button>').join('') + '</div>' +
+    '<div class="wh98-w"><div class="wh98-band" aria-hidden="true"></div><div class="wh98" tabindex="0" aria-label="גלגל הפעולות. גוללים ולוחצים על פעולה"><div class="wh98-pad" aria-hidden="true"></div>' + items.join('') + '<div class="wh98-pad" aria-hidden="true"></div></div></div>' +
+    '<div class="wh98-f"><button type="button" class="btn btn-gold wh98-go">' + icon('check') + 'פתיחת הפעולה שבמרכז</button></div>';
+}
+function lead910Menu(id) {
+  const r = lead910(id); if (!r) return;
+  if (!r.seenAt) lead910Save(r, { seenAt: nowIso() });
+  const ct = Calc.responseContact(r);
+  openModal({ title: ct.name || 'פנייה מדף הנחיתה', body: lead910MenuBody(lead910(id)), hideSubmit: true, cancelLabel: 'סגירה' });
+  const all = $$('.modal-back'), back = all[all.length - 1];
+  if (!back || !back.classList) return;
+  back.classList.add('whl98', 'ld910-mod');
+  const w = back.querySelector('.wh98'); if (!w || !w.addEventListener) return;
+  let raf = 0; w.addEventListener('scroll', () => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; c98Paint(w); }); }, { passive: true });
+  requestAnimationFrame(() => { c98Paint(w); });
+}
+// a prospect from a lead: stage פנייה (no questionnaire yet), the message as a note
+function lead910Open(id) {
+  const r = lead910(id); if (!r) return;
+  const a = r.answers || {}, ct = Calc.responseContact(r), now = nowIso();
+  let p = Calc.matchResponse(r, S.prospects);
+  if (!p) {
+    p = { id: 'pr-' + newId(), name: String(ct.name || 'פנייה מדף הנחיתה').slice(0, 80), phone: ct.phone, email: ct.email, source: 'דף הנחיתה', status: 'חדש', stage: 'פנייה',
+      notes: [a.clientType, a.track ? 'מסלול שמעניין: ' + a.track : '', a.preferredTime ? 'נוח לחזור ב' + a.preferredTime : '', a.message].filter(Boolean).join('\n').slice(0, 2000), questionnaire: {}, createdAt: now, updatedAt: now };
+    saveItem('prospects', p);
+  }
+  lead910Save(r, { prospectId: p.id, seenAt: r.seenAt || now, leadStatus: Calc.leadStatus(r) === 'חדש' ? 'חזרתי אליו' : Calc.leadStatus(r), status: 'linked' });
+  toast('נפתח לקוח פוטנציאלי: ' + p.name); render();
+}
+const prospects910Prev = VIEWS.prospects;
+function viewProspects910() { return afterHead(prospects910Prev(), leads910Html()); }
+if (!PortalMode.on) Object.assign(VIEWS, { prospects: viewProspects910 });
+Object.assign(actions, {
+  'v910-filter': (el) => { UI.v910.filter = el.dataset.v === 'new' || el.dataset.v === 'all' ? el.dataset.v : 'open'; render(); },
+  'v910-open': (el) => lead910Open(el.dataset.id),
+  'v910-menu': (el) => lead910Menu(el.dataset.id),
+  'v910-st': (el) => lead910Status(el.dataset.id, el.dataset.v),
+  'v910-tel': (el) => { const r = lead910(el.dataset.id); if (!r) return; const tel = Calc.normPhone(Calc.responseContact(r).phone || ''); if (!tel) return; try { window.location.href = 'tel:' + tel; } catch (e) { toast('מספר: ' + tel); } if (Calc.leadStatus(r) === 'חדש') lead910Save(r, { leadStatus: 'חזרתי אליו' }); render(); },
+  'v910-mail': (el) => { const r = lead910(el.dataset.id); if (!r) return; const ct = Calc.responseContact(r); if (!ct.email) return; composeDialog({ title: 'מייל · ' + (ct.name || ''), to: [ct.email], subject: 'נעים להכיר', body: Calc.leadText(r, S.settings.signature), onSent: () => { if (Calc.leadStatus(r) === 'חדש') { lead910Save(r, { leadStatus: 'חזרתי אליו' }); render(); } } }); },
+  'v910-wa': (el) => { const r = lead910(el.dataset.id); if (!r) return; const ct = Calc.responseContact(r); if (openWa(ct.phone, Calc.leadText(r, S.settings.signature))) { lead910Save(r, { seenAt: r.seenAt || nowIso(), leadStatus: Calc.leadStatus(r) === 'חדש' ? 'חזרתי אליו' : Calc.leadStatus(r) }); render(); } }
+});
+function lead910Status(id, v) {
+  const r = lead910(id); if (!r || Calc.LEAD_STATUSES.indexOf(v) < 0) return false;
+  lead910Save(r, { leadStatus: v, seenAt: r.seenAt || nowIso() }); render(); return true;
+}
+document.addEventListener('change', (e) => { const el = e.target; if (el && el.dataset && el.dataset.on === 'v910Status') lead910Status(el.dataset.id, el.value); });
+if (window.ioApp) window.ioApp.leads910 = { status: lead910Status, open: lead910Open, menuBody: (id) => lead910MenuBody(lead910(id)) };
 
 }

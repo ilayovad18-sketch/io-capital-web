@@ -1,5 +1,5 @@
-/* IO Capital PWA 3dac652eb6 */
-(typeof globalThis !== "undefined" ? globalThis : window).IOP = Object.assign((typeof globalThis !== "undefined" ? globalThis : window).IOP || {}, { BUILD: "3dac652eb6" });
+/* IO Capital PWA a1709ecd5b */
+(typeof globalThis !== "undefined" ? globalThis : window).IOP = Object.assign((typeof globalThis !== "undefined" ? globalThis : window).IOP || {}, { BUILD: "a1709ecd5b" });
 /* ---- backend/supabase/functions/_shared (bundled) ---- */
 (function (G) {
 "use strict";

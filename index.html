@@ -1884,6 +1884,35 @@ th[aria-sort=ascending] .th97-i,th[aria-sort=descending] .th97-i{opacity:1;color
   :root:not([data-theme=light]) .more-sheet{background:rgba(10,20,50,.66)}:root:not([data-theme=light]) .modal{background:rgba(10,20,50,.72)}
 }
 @media print{:root:not([data-theme=light]) body::after{display:none}}
+
+/* ===== v9.10: leads from the landing page (top of the prospects screen): a quiet list, a 14-day chart, a wheel per lead ===== */
+.ld910-card{padding-bottom:6px}
+.ld910-h{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.ld910-h h2{margin:0 0 6px}
+.ld910-n{display:flex;gap:16px;flex-wrap:wrap;font-size:13.5px;color:var(--muted)}
+.ld910-n span{display:inline-flex;align-items:baseline;gap:6px}.ld910-n b{font-size:22px;font-weight:700;color:var(--text)}
+.ld910-n .c-gold b{color:var(--gold-2)}
+.ld910-ch{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px;align-items:end;height:64px;margin:4px 0 4px}
+.ld910-b{height:100%;display:flex;align-items:flex-end}.ld910-b i{display:block;width:100%;border-radius:4px 4px 2px 2px;background:linear-gradient(180deg,rgba(110,155,255,.7),rgba(110,155,255,.25))}
+.ld910-b.now i{background:linear-gradient(180deg,var(--gold-2),rgba(201,162,74,.4))}
+.ld910-ax{display:flex;justify-content:space-between;margin-bottom:6px}
+.ld910-l{list-style:none;margin:6px 0 0;padding:0}
+.ld910-l li+li{border-top:1px solid var(--line-soft)}
+.ld910r{all:unset;box-sizing:border-box;width:100%;display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 4px;min-height:60px;cursor:pointer;border-radius:12px}
+.ld910r:focus-visible{outline:2px solid var(--gold-2);outline-offset:2px}
+.ld910r:active{background:rgba(255,255,255,.04)}
+.ld910-av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:700;background:rgba(110,155,255,.14);color:var(--text)}
+.ld910r.fresh .ld910-av{background:rgba(201,162,74,.22);color:var(--gold-2);box-shadow:0 0 0 2px rgba(201,162,74,.35)}
+.ld910-m{display:grid;min-width:0}.ld910-m b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ld910-m span{font-size:13.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ld910-e{display:grid;justify-items:end;gap:2px}
+.ld910-st{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);white-space:nowrap}
+.ld910-st i{width:8px;height:8px;border-radius:50%;background:currentColor}
+.ld910-st.c-gold{color:var(--gold-2)}.ld910-st.c-teal{color:#5FC4B8}.ld910-st.c-violet{color:#A99BFF}.ld910-st.c-gray{color:var(--muted)}
+.ld910-tm{font-size:12.5px;color:var(--muted)}
+.ld910-kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:8px 14px;margin:0 0 10px}
+.ld910-kv div{display:grid}.ld910-kv dt{font-size:12.5px;color:var(--muted)}.ld910-kv dd{margin:0;font-weight:500}
+.ld910-msg{margin:0 0 12px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.04);font-size:14.5px;white-space:pre-line;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -1919,7 +1948,7 @@ th[aria-sort=ascending] .th97-i,th[aria-sort=descending] .th97-i{opacity:1;color
 <div class="tip" id="tip" hidden></div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <div class="offscreen" id="offscreen" aria-hidden="true"></div>
-<script src="config.js?v=3dac652eb6"></script>
-<script src="shim.js?v=3dac652eb6"></script>
+<script src="config.js?v=a1709ecd5b"></script>
+<script src="shim.js?v=a1709ecd5b"></script>
 </body>
 </html>
