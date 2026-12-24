@@ -1958,6 +1958,8 @@ Object.assign(Calc, (() => {
     const x = o || {}, lv = x.live;
     // v9.8: x.partial = the holdings cover only part of the portfolio (Calc.holdingsPartial): the latest valuation wins
     if (lv && lv.complete && num(lv.value) > 0 && !x.partial) return { mode: 'live', value: r2(num(lv.value)), date: lv.asOf };
+    // v9.11: x.rolled = Calc.rolledValue (the latest valuation moved by the trades and prices since): wins over the bare valuation
+    if (x.rolled && x.rolled.used && num(x.rolled.value) > 0) return { mode: 'rolled', value: r2(num(x.rolled.value)), date: str(x.rolled.asOf), from: str(x.rolled.anchorDate) };
     if (x.manual && num(x.manual.value) > 0) return { mode: 'manual', value: r2(num(x.manual.value)), date: str(x.manual.date) };
     const f = num(x.fallback);
     return f > 0 ? { mode: 'stored', value: r2(f), date: '' } : { mode: 'none', value: 0, date: '' };
@@ -3682,7 +3684,8 @@ Object.assign(Calc, (() => {
     { key: 'payment', label: 'תזכורת תשלום', where: 'דמי ניהול וחשבונות · גבייה', disclaimer: false, fields: ['שם', 'תקופה', 'מספר_מסמך', 'סכום', 'תאריך_לתשלום', 'ימי_איחור', 'חתימה'] },
     { key: 'weekly', label: 'עדכון שבועי', where: 'סיכום שבועי', disclaimer: true, fields: ['שם', 'שווי_תיק', 'תאריך_שווי', 'שינוי_בשבוע', 'חתימה'] },
     { key: 'annual', label: 'סקירה שנתית', where: 'סקירות שנתיות', disclaimer: false, fields: ['שם', 'תאריך_הסכם', 'שנה', 'חתימה'] },
-    { key: 'meeting', label: 'תזכורת לפגישה', where: 'פגישות', disclaimer: false, fields: ['שם', 'יום_פגישה', 'תאריך_פגישה', 'שעת_פגישה', 'מקום_פגישה', 'חתימה'] }
+    { key: 'meeting', label: 'תזכורת לפגישה', where: 'פגישות', disclaimer: false, fields: ['שם', 'יום_פגישה', 'תאריך_פגישה', 'שעת_פגישה', 'מקום_פגישה', 'חתימה'] },
+    { key: 'welcome', label: 'ברוכים הבאים', where: 'כרטיס לקוח · לקוח חדש', disclaimer: false, fields: ['שם', 'מסלול', 'תיאור_מסלול', 'חתימה'] }
   ];
   const WA_ME_TEMPLATES = {
     client: 'היי {שם},\nעדכון קצר על התיק שלך:\nשווי התיק נכון ל־{תאריך_שווי}: {שווי_תיק}\nרווח מאז שהתחלנו: {רווח} ({תשואה})\nאם יש שאלה, אני כאן.\n{חתימה}\n\n' + DISC + '.',
@@ -3691,6 +3694,7 @@ Object.assign(Calc, (() => {
     payment: 'היי {שם},\nתזכורת קטנה: החשבון על דמי הניהול לתקופה {תקופה} (מסמך {מספר_מסמך}) על סך {סכום} עדיין פתוח אצלי. מועד התשלום היה {תאריך_לתשלום}.\nאם התשלום כבר יצא, תודה, ואפשר להתעלם מההודעה.\n{חתימה}',
     weekly: 'היי {שם},\nעדכון שבועי קצר:\nשווי התיק נכון ל־{תאריך_שווי}: {שווי_תיק}\nשינוי בשבוע האחרון (בלי הפקדות ומשיכות): {שינוי_בשבוע}\nשבוע טוב,\n{חתימה}\n\n' + DISC + '.',
     annual: 'היי {שם},\nיום השנה להסכם שלנו חל ב־{תאריך_הסכם}, וזה זמן טוב לסקירה השנתית ({שנה}): נעבור יחד על המטרות, פרופיל הסיכון והפרטים, ונוודא שהתיק עדיין מתאים לך.\nאשמח לקבוע פגישה בשבועות הקרובים. מתי נוח לך?\n{חתימה}',
+    welcome: 'היי {שם},\nברוכים הבאים ל־IO Capital! שמחים שהצטרפת.\n\nאיך זה יתנהל:\n1. מסמכים: הסכם, טופס גילוי ושאלון סיכון. לפני שהם חתומים לא נעשית שום פעולה בתיק.\n2. פגישת פתיחה: נעבור יחד על היעדים, על טווח הזמן ועל רמת הסיכון שמתאימה לך.\n3. ליווי שוטף: פגישות מעקב בתדירות שסיכמנו, ועדכון התוכנית כשמשהו בחיים משתנה.\n4. עדכון חודשי: בתחילת כל חודש יגיע אליך ממני עדכון קצר על מצב התיק, ופעם בשנה סקירה מלאה.\n\nהמסלולים שלנו:\n• שמרני: לכסף שצריך להישאר יציב, עם תנודות נמוכות.\n• מאוזן: איזון בין יציבות לצמיחה, עם תנודות מתונות.\n• צמיחה: לטווח ארוך, עם סבלנות לתנודות חזקות יותר.\n\nהמסלול שסיכמנו: {מסלול}. {תיאור_מסלול}\n\nמה אנחנו ממליצים מההתחלה:\n• להשאיר בצד קרן חירום נפרדת, כדי לא למשוך מהתיק ברגע לא נוח.\n• לחשוב לטווח ארוך: ירידות ועליות בדרך הן חלק מהשקעה.\n• לעדכן אותי כשמשהו משתנה: עבודה, הכנסה, משפחה או מטרה חדשה.\n• לשאול כל שאלה, גם קטנה. עדיף לשאול מאשר לדאוג.\n\nהשקעה כרוכה בסיכון, ואף אחד לא יכול להבטיח תשואה. ההודעה הזו היא מידע כללי על אופן העבודה, ולא המלצה על נייר ערך.\n{חתימה}',
     meeting: 'היי {שם},\nתזכורת לפגישה שלנו ביום {יום_פגישה}, {תאריך_פגישה}, בשעה {שעת_פגישה}.\nמקום: {מקום_פגישה}\nאם צריך לשנות, אפשר לכתוב לי כאן.\n{חתימה}'
   };
   const waMeType = (k) => WA_ME_TYPES.find((t) => t.key === k) || null;
@@ -3921,6 +3925,192 @@ Object.assign(Calc, (() => {
 
   return { LEAD_STATUSES, isLead, leadStatus, leadRows, leadStats, leadText, holdingsPartial, CLIENT_RANGES, rangePoints, HOME_RANGES, homeRange, homeRangeLabel, seriesDelta, seriesPeak, countSeries, newSince, todayProgress, relDay,
     CLIENT_GROUPS, clientGroup, inGroup, sortClientRows, shareBars };
+})());
+
+/* ---------- v9.11 pure functions: the client's value rolls forward from the latest valuation by the trades and prices
+   recorded since (so a closed trade with a 10% gain moves the portfolio by that gain, and an open position moves with its
+   price, up and down), the rows of the orders card, and the tracks used in the welcome message. No storage, no DOM, no
+   clock: "today" always comes in. ---------- */
+Object.assign(Calc, (() => {
+  const str = (v) => String(v == null ? '' : v).trim();
+  const isDay = (s) => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ''));
+  const n0 = (v) => { const x = typeof v === 'number' ? v : parseFloat(v); return isFinite(x) ? x : 0; };
+  const r2 = (v) => Math.round(n0(v) * 100) / 100;
+  const dayMs = (s) => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10));
+  const isoUTC = (ms) => new Date(ms).toISOString().slice(0, 10);
+  const daysBetween = (a, b) => Math.round((dayMs(b) - dayMs(a)) / 86400000);
+  const sym = (s) => str(s).toUpperCase();
+  const dayOf = (v) => { const s = str(v); return isDay(s.slice(0, 10)) ? s.slice(0, 10) : ''; };
+  // ILS per unit: agorot / 100, ILS as is, others by the trade's own rate when it has one, else by fx
+  function unitILS(price, currency, fx, rate) {
+    const c = (str(currency) || 'ILS').toUpperCase(), p = n0(price);
+    if (c === 'ILS' || c === 'NIS') return p;
+    if (c === 'ILA' || c === 'ILX') return p / 100;
+    if (n0(rate) > 0) return p * n0(rate);
+    const fr = fx && n0(fx[c]) > 0 ? n0(fx[c]) : 0;
+    return fr ? p * fr : null;
+  }
+  // price docs of one symbol, oldest first (one per day, the newer updatedAt wins)
+  function priceDays(prices, s) {
+    const by = {};
+    (prices || []).forEach((p) => {
+      if (!p || sym(p.symbol) !== s || !isDay(p.date) || !(n0(p.close) > 0)) return;
+      const cur = by[p.date]; if (!cur || String(p.updatedAt || '') >= String(cur.updatedAt || '')) by[p.date] = p;
+    });
+    return Object.keys(by).sort().map((d) => by[d]);
+  }
+  // a trade counts after the anchor when it is dated after the valuation, or on the same day but entered after it
+  const isAfter = (t, a) => !!t && !t.undoneAt && isDay(t.date) && (t.date > a.date || (t.date === a.date && str(t.createdAt) > str(a.createdAt) && !!str(a.createdAt)));
+  const tradeOrder = (a, b) => String(a.date).localeCompare(String(b.date)) || String(a.createdAt || '').localeCompare(String(b.createdAt || ''));
+
+  // o: { anchor: { date, value, createdAt } (the latest valuation), holdings (of the client), trades (of the client), prices (docs),
+  //      flows (of the client: { date, type, amount }), dividends (of the client), fx, today, maxAgeDays (4), refDays (10) }
+  // -> null without an anchor, or { used, value, anchorValue, anchorDate, change, flows, dividends, realized, unrealized, fees,
+  //    rows: [{ symbol, qtyAtAnchor, qty, ref, now, priceDate, realized, unrealized, fees, change, basis }], missing[], stale[], estimated[], asOf, trades }
+  // value = anchor + net deposits since + dividends since + Σ (realized + unrealized − fees) of every symbol since the anchor.
+  // basis of the quantity held at the anchor: 'opened' (the holding was entered after the valuation: its own average cost),
+  // 'anchor' (the closing price on or up to refDays before the valuation day), 'first' (the first price after it; an estimate),
+  // 'trade' (the price of the first trade since; an estimate), 'none' (no price at all: that quantity adds nothing). A buy adds to the position at its own price; a sell realizes the
+  // difference to the position's average reference. Trades are paid inside the portfolio, so the cash field is not used here.
+  function rolledValue(o) {
+    const x = o || {}, a = x.anchor;
+    if (!a || !isDay(a.date) || !(n0(a.value) > 0)) return null;
+    const fx = x.fx || {}, today = isDay(x.today) ? x.today : '', maxAge = x.maxAgeDays == null ? 4 : n0(x.maxAgeDays), refDays = x.refDays == null ? 10 : n0(x.refDays);
+    const after = (x.trades || []).filter((t) => isAfter(t, a) && sym(t.symbol) && n0(t.qty) > 0 && n0(t.price) > 0).sort(tradeOrder);
+    const hs = (x.holdings || []).filter((h) => h && sym(h.symbol));
+    const syms = [];
+    hs.forEach((h) => { const s = sym(h.symbol); if (n0(h.quantity) > 0 && syms.indexOf(s) < 0) syms.push(s); });
+    after.forEach((t) => { const s = sym(t.symbol); if (syms.indexOf(s) < 0) syms.push(s); });
+    const res = { used: false, value: r2(a.value), anchorValue: r2(a.value), anchorDate: a.date, change: 0, flows: 0, dividends: 0, realized: 0, unrealized: 0, fees: 0, rows: [], missing: [], stale: [], estimated: [], asOf: '', trades: after.length };
+    syms.forEach((s) => {
+      const h = hs.find((y) => sym(y.symbol) === s) || null, ts = after.filter((t) => sym(t.symbol) === s);
+      const days = priceDays(x.prices, s), last = days[days.length - 1] || null;
+      const cur = (last && last.currency) || (h && str(h.priceCurrency)) || (ts[0] && ts[0].currency) || 'ILS';
+      const qNow = h ? Math.max(0, n0(h.quantity)) : 0;
+      const first = ts[0];
+      let q0 = first && first.holdingBefore && typeof first.holdingBefore === 'object' ? n0(first.holdingBefore.quantity)
+        : qNow - ts.reduce((t, y) => t + (y.side === 'buy' ? n0(y.qty) : y.side === 'sell' ? -n0(y.qty) : 0), 0);
+      q0 = Math.max(0, q0);
+      const avg0 = first && first.holdingBefore && n0(first.holdingBefore.avgCost) > 0 ? n0(first.holdingBefore.avgCost) : h ? n0(h.avgCost) : 0;
+      const hDay = h ? dayOf(h.createdAt) : '';
+      const opened = !!h && !!hDay && (hDay > a.date || (hDay === a.date && str(h.createdAt) > str(a.createdAt) && str(h.createdAt).length > 10 && !!str(a.createdAt)));
+      // the current price: the newest price doc, else the holding's own stored price
+      let nowP = null, nowCur = cur, pDate = '';
+      if (last) { nowP = n0(last.close); nowCur = last.currency || cur; pDate = last.date; }
+      else if (h && n0(h.lastPrice) > 0) { nowP = n0(h.lastPrice); nowCur = str(h.priceCurrency) || cur; pDate = dayOf(h.priceTime); }
+      const nowU = nowP == null ? null : unitILS(nowP, nowCur, fx);
+      let basis = 'none', ref = null;
+      if (q0 > 0) {
+        if (opened && avg0 > 0) { basis = 'opened'; ref = unitILS(avg0, (h && str(h.priceCurrency)) || cur, fx); }
+        if (ref == null) {
+          const on = days.filter((p) => p.date <= a.date && daysBetween(p.date, a.date) <= refDays).pop();
+          if (on) { basis = 'anchor'; ref = unitILS(on.close, on.currency || cur, fx); }
+        }
+        if (ref == null) {
+          const nx = days.find((p) => p.date > a.date);
+          if (nx) { basis = 'first'; ref = unitILS(nx.close, nx.currency || cur, fx); }
+        }
+        if (ref == null && first) { const fu = unitILS(first.price, first.currency || cur, fx, first.fxRate); if (fu != null) { basis = 'trade'; ref = fu; } }
+        if (ref == null) basis = 'none';
+      }
+      // no reference at all: that quantity is taken at today's price, so it adds nothing
+      let qty = q0, posRef = ref == null ? (nowU == null ? 0 : nowU) : ref, realized = 0, fees = 0;
+      if (q0 > 0 && ref == null && nowU == null) { qty = 0; if (res.missing.indexOf(s) < 0) res.missing.push(s); }
+      ts.forEach((t) => {
+        const u = unitILS(t.price, t.currency || cur, fx, t.fxRate), q = n0(t.qty), feeU = unitILS(Math.max(0, n0(t.fee)), t.currency || cur, fx, t.fxRate) || 0;
+        if (u == null) { if (res.missing.indexOf(s) < 0) res.missing.push(s); return; }
+        fees += feeU;
+        if (t.side === 'buy') { posRef = qty + q > 0 ? (qty * posRef + q * u) / (qty + q) : u; qty += q; }
+        else if (t.side === 'sell') { const q2 = Math.min(q, qty); realized += q2 * (u - posRef); qty -= q2; if (qty < 1e-9) qty = 0; }
+      });
+      let unrealized = 0;
+      if (qty > 0) {
+        if (nowU == null) { if (res.missing.indexOf(s) < 0) res.missing.push(s); }
+        else {
+          unrealized = qty * (nowU - posRef);
+          if (today && pDate && daysBetween(pDate, today) > maxAge) res.stale.push({ symbol: s, date: pDate });
+          if (pDate && pDate > res.asOf) res.asOf = pDate;
+        }
+      }
+      if (basis === 'first' || basis === 'trade') res.estimated.push(s);
+      const change = realized + unrealized - fees;
+      res.rows.push({ symbol: s, qtyAtAnchor: q0, qty, ref: ref == null ? null : r2(ref), now: nowU == null ? null : r2(nowU), priceDate: pDate, realized: r2(realized), unrealized: r2(unrealized), fees: r2(fees), change: r2(change), basis });
+      res.realized += realized; res.unrealized += unrealized; res.fees += fees;
+    });
+    res.flows = r2((x.flows || []).filter((f) => f && isDay(f.date) && f.date > a.date).reduce((t, f) => t + (f.type === 'withdrawal' || f.kind === 'withdrawal' ? -1 : 1) * Math.abs(n0(f.amount)), 0));
+    res.dividends = r2((x.dividends || []).filter((d) => d && isDay(d.date) && d.date > a.date).reduce((t, d) => t + (n0(d.grossILS) > 0 ? n0(d.grossILS) - Math.abs(n0(d.withholdingILS)) : 0), 0));
+    res.realized = r2(res.realized); res.unrealized = r2(res.unrealized); res.fees = r2(res.fees);
+    res.change = r2(res.realized + res.unrealized - res.fees);
+    res.value = r2(n0(a.value) + res.flows + res.dividends + res.change);
+    after.forEach((t) => { if (t.date > res.asOf) res.asOf = t.date; });
+    if (!res.asOf) res.asOf = a.date;
+    // used: something since the valuation moves the value (a trade, or an open position with a price)
+    res.used = after.length > 0 || res.rows.some((r) => r.qty > 0 && r.now != null && r.basis !== 'none');
+    if (!(res.value > 0)) res.used = false;
+    return res;
+  }
+
+  // the orders card: every trade of the client, newest first, with what it did
+  // buy: the change since the buy at today's price (only while that quantity is still held); sell: the realized result
+  // against the average cost before the sale (holdingBefore.avgCost). o: { trades, prices, holdings, fx } -> rows
+  function orderRows(o) {
+    const x = o || {}, fx = x.fx || {}, hs = x.holdings || [];
+    return (x.trades || []).filter((t) => t && sym(t.symbol) && n0(t.qty) > 0).slice().sort((a, b) => tradeOrder(b, a)).map((t) => {
+      const s = sym(t.symbol), cur = (str(t.currency) || 'ILS').toUpperCase(), u = unitILS(t.price, cur, fx, t.fxRate), q = n0(t.qty);
+      const total = u == null ? null : r2(q * u), fee = unitILS(Math.max(0, n0(t.fee)), cur, fx, t.fxRate) || 0;
+      const row = { id: t.id, date: t.date, side: t.side === 'sell' ? 'sell' : 'buy', symbol: s, qty: q, price: n0(t.price), currency: cur, totalILS: total, result: null, resultPct: null, resultKind: '', undone: !!t.undoneAt };
+      if (row.undone || u == null) return row;
+      if (row.side === 'sell') {
+        const avg = t.holdingBefore && n0(t.holdingBefore.avgCost) > 0 ? n0(t.holdingBefore.avgCost) : null;
+        const h = hs.find((y) => sym(y.symbol) === s), au = avg == null ? null : unitILS(avg, (h && h.priceCurrency) || cur, fx, t.fxRate);
+        if (au != null && au > 0) { row.result = r2(q * (u - au) - fee); row.resultPct = u / au - 1; row.resultKind = 'realized'; }
+      } else {
+        const days = priceDays(x.prices, s), last = days[days.length - 1], h = hs.find((y) => sym(y.symbol) === s);
+        const held = h ? n0(h.quantity) : 0;
+        const nowU = last ? unitILS(last.close, last.currency || cur, fx) : h && n0(h.lastPrice) > 0 ? unitILS(h.lastPrice, h.priceCurrency || cur, fx) : null;
+        if (nowU != null && held > 0 && u > 0) { const qq = Math.min(q, held); row.result = r2(qq * (nowU - u) - fee); row.resultPct = nowU / u - 1; row.resultKind = held + 1e-9 < q ? 'open-part' : 'open'; }
+      }
+      return row;
+    });
+  }
+
+  // the tracks, as the landing page describes them (no numbers, no promise)
+  const TRACKS = [
+    { key: 'שמרני', sub: 'לכסף שצריך להישאר יציב', text: 'דגש על שמירה על הקרן ועל תנודות נמוכות. מתאים כשהכסף נדרש בטווח קצר יחסית, או כשירידות בשווי מטרידות מאוד.' },
+    { key: 'מאוזן', sub: 'איזון בין יציבות לצמיחה', text: 'שילוב של אפיקים סולידיים ומנייתיים לטווח בינוני וארוך, עם תנודות מתונות בדרך אל היעד.' },
+    { key: 'צמיחה', sub: 'לטווח ארוך, עם סבלנות לתנודות', text: 'דגש על צמיחה לאורך שנים, עם תנודות חזקות יותר בשווי. מתאים לאופק ארוך ולמי שלא צריך את הכסף בקרוב.' }
+  ];
+  const trackOf = (k) => TRACKS.find((t) => t.key === str(k)) || null;
+  // a client counts as new for the welcome card for 45 days from the start date (or from when the card was made)
+  function isNewClient(c, today) {
+    const s = dayOf(c && (c.startDate || c.createdAt));
+    return !!s && isDay(today) && s <= today && daysBetween(s, today) <= 45;
+  }
+
+  // the sum of several value series (one a client), on every day any of them has a point: each series counts with its latest
+  // point on or before that day (a series that has not started yet counts 0). days: only days from today − days (with the
+  // window's start as a first point when something came before it). -> [{ date, value }]
+  function sumSeries(list, today, days) {
+    const ss = (list || []).map((s) => (s || []).filter((p) => p && isDay(p.date) && isFinite(n0(p.value))).slice().sort((a, b) => a.date.localeCompare(b.date)));
+    const dates = Array.from(new Set([].concat.apply([], ss.map((s) => s.map((p) => p.date))))).sort();
+    if (!dates.length) return [];
+    const from = isDay(today) && days > 0 ? isoUTC(dayMs(today) - days * 86400000) : '';
+    const at = (d) => r2(ss.reduce((t, s) => { let v = null; for (let i = 0; i < s.length && s[i].date <= d; i++) v = n0(s[i].value); return t + (v == null ? 0 : v); }, 0));
+    let ds = dates.filter((d) => (!from || d >= from) && (!isDay(today) || d <= today));
+    if (from && dates[0] < from) ds = [from].concat(ds);
+    return ds.map((d) => ({ date: d, value: at(d) }));
+  }
+  // profit at each point of a value series: value − what was invested by that day. invested = the start (initialInvestment
+  // on startDate, else the first point's value) + net deposits after the start up to the day. -> [{ date, value: profit, invested }]
+  function profitSeries(points, flows, start) {
+    const ps = (points || []).filter((p) => p && isDay(p.date) && n0(p.value) > 0).slice().sort((a, b) => a.date.localeCompare(b.date));
+    if (!ps.length) return [];
+    const st = start && n0(start.value) > 0 && isDay(start.date) ? { date: start.date, value: n0(start.value) } : { date: ps[0].date, value: n0(ps[0].value) };
+    const fl = (flows || []).filter((f) => f && isDay(f.date) && f.date > st.date).map((f) => ({ date: f.date, amount: (f.type === 'withdrawal' || f.kind === 'withdrawal' ? -1 : 1) * Math.abs(n0(f.amount)) }));
+    return ps.filter((p) => p.date >= st.date).map((p) => { const inv = st.value + fl.filter((f) => f.date <= p.date).reduce((t, f) => t + f.amount, 0); return { date: p.date, value: r2(n0(p.value) - inv), invested: r2(inv) }; });
+  }
+
+  return { rolledValue, orderRows, unitILS, priceDays, TRACKS, trackOf, isNewClient, sumSeries, profitSeries };
 })());
 // CALC-END
 
@@ -4345,7 +4535,18 @@ function partialOf(c, holdingsValue) {
   if (!man || !(Calc.num(man.value) > 0)) return null;
   const fl = flowsOf(c.id).filter((f) => String(f.date) > String(man.date)).reduce((s, f) => s + (f.type === 'withdrawal' || f.kind === 'withdrawal' ? -1 : 1) * Math.abs(Calc.num(f.amount)), 0);
   const reason = Calc.holdingsPartial({ hasHoldings: true, holdingsValue, cashRaw: Calc.num(c.cash), manualValue: Calc.num(man.value), flowsSince: fl });
-  return reason ? { reason, value: Calc.r2(Calc.num(man.value)), date: String(man.date), holdingsValue: Calc.r2(holdingsValue) } : null;
+  if (!reason) return null;
+  // v9.11: the valuation moves by the trades and prices since (Calc.rolledValue), so a closed or open trade shows in the value
+  const rv = rolledOf(c);
+  return { reason, value: rv && rv.used ? rv.value : Calc.r2(Calc.num(man.value)), manualValue: Calc.r2(Calc.num(man.value)), date: String(man.date), holdingsValue: Calc.r2(holdingsValue), rolled: rv && rv.used ? rv : null };
+}
+// v9.11: the latest valuation rolled forward by what was recorded since (trades, prices, deposits, dividends); null without a valuation
+function rolledOf(c) {
+  if (!c) return null;
+  const man = latestValuationOf(c); if (!man || !(Calc.num(man.value) > 0)) return null;
+  const n = Calc.num(S.settings.priceMaxAgeDays);
+  return Calc.rolledValue({ anchor: { date: String(man.date), value: Calc.num(man.value), createdAt: man.createdAt || '' }, holdings: holdingsOf(c.id), trades: S.trades.filter((t) => t.clientId === c.id),
+    prices: S.prices, flows: flowsOf(c.id), dividends: (S.dividends || []).filter((d) => d && d.clientId === c.id), fx: fx(), today: todayStr(), maxAgeDays: n > 0 ? n : 4 });
 }
 const effClient = (c) => Object.assign({}, c, { portfolioValue: aumOf(c) });
 const firstNameOf = (c) => { const p = c.type === 'business' ? (c.contact || c.name) : c.name; return String(p || '').trim().split(/\s+/)[0] || ''; };
@@ -4382,6 +4583,9 @@ function perfInputOf(c) {
   // today's holdings value joins the series only when every holding has a value in ₪ (a missing price or FX rate would look like a loss)
   const f = fx();
   if (hs.length && hs.every((h) => Calc.holdingCalc(h, f).valueILS != null)) { const v = Calc.clientAum(c, S.holdings, f, []); if (v > 0) extra = { date: todayStr(), value: v, kind: 'holdings' }; }
+  // v9.11: holdings that are only part of the portfolio are not today's value (that showed as a fake −95% drop); the rolled value is
+  if (extra && partialOf(c, extra.value)) extra = null;
+  if (!extra) { const rv = rolledOf(c); if (rv && rv.used && rv.value > 0) extra = { date: todayStr(), value: rv.value, kind: 'rolled' }; }
   return { start: hasInit && /^\d{4}-\d{2}-\d{2}$/.test(sd) ? { date: sd, value: Calc.num(c.initialInvestment) } : null, valuations: valuationsOf(c.id), flows: flowsOf(c.id), extra, today: todayStr() };
 }
 const perfOf = (c) => Calc.portfolioPerf(perfInputOf(c));
@@ -8891,7 +9095,7 @@ function intakeWizard(clientId, step0) {
     '<div class="iw-step">' + intakeStepHtml(c, step) + '</div>' +
     (step > 1 && step < 5 ? '<div class="iw-skip" hidden><input type="hidden" name="skip" value=""><div class="field"><label for="f-skipNote">למה מדלגים על השלב? (חובה)</label><textarea class="input" id="f-skipNote" name="skipNote" rows="2" maxlength="300"></textarea></div></div>' : '') +
     '<p class="caption">כל שלב נשמר בלחיצה על השמירה. אפשר לצאת ולהמשיך אחר כך מהתיק של הלקוח.</p>';
-  const extra = (step > 1 ? '<button type="button" class="btn" data-iw="back">הקודם</button>' : '') + (step > 1 && step < 5 ? '<button type="button" class="btn btn-ghost" data-iw="skip">דילוג על השלב</button>' : '');
+  const extra = (!c && step === 1 ? '<button type="button" class="btn btn-ghost" data-iw="full">טופס מלא בעמוד אחד</button>' : '') + (step > 1 ? '<button type="button" class="btn" data-iw="back">הקודם</button>' : '') + (step > 1 && step < 5 ? '<button type="button" class="btn btn-ghost" data-iw="skip">דילוג על השלב</button>' : '');
   const canAct = c && step === 5 && Calc.intakeCanActivate(c.compliance).ok;
   openModal({
     title: 'קליטת לקוח חדש · שלב ' + step + ' מתוך 5: ' + INTAKE_LABEL[step], body, large: true, extraButtons: extra, cancelLabel: 'יציאה',
@@ -8902,7 +9106,8 @@ function intakeWizard(clientId, step0) {
         if (t) { e.preventDefault(); const el = f.querySelector('[name=' + t.dataset.today + ']'); if (el) el.value = todayStr(); return; }
         const b = e.target && e.target.closest && e.target.closest('[data-iw]'); if (!b) return;
         e.preventDefault();
-        if (b.dataset.iw === 'back') { close(); setTimeout(() => intakeWizard(c.id, step - 1), 0); }
+        if (b.dataset.iw === 'full') { close(); setTimeout(() => clientForm(null), 0); }
+        else if (b.dataset.iw === 'back') { close(); setTimeout(() => intakeWizard(c.id, step - 1), 0); }
         else if (b.dataset.iw === 'skip') {
           const p = f.querySelector('.iw-skip'); if (!p) return;
           p.hidden = !p.hidden; const h = f.querySelector('[name=skip]'); if (h) h.value = p.hidden ? '' : '1';
@@ -8925,7 +9130,11 @@ function intakeWizard(clientId, step0) {
       const saved = intakeCommit(res);
       if (res.warnings.length && step === 5) toast(res.warnings[res.warnings.length - 1]);
       if (step < 5) setTimeout(() => intakeWizard(saved.id, step + 1), 0);
-      else { toast(saved.status === 'לקוח פעיל' ? 'התיק נפתח' : 'נשמר כ"אפיון"'); UI.route = 'client'; UI.arg = saved.id; UI.clientTab = 'overview'; }
+      else {
+        toast(saved.status === 'לקוח פעיל' ? 'התיק נפתח' : 'נשמר כ"אפיון"'); UI.route = 'client'; UI.arg = saved.id; UI.clientTab = 'overview';
+        // v9.11: the intake ends with the offer to send the welcome message (nothing is sent without the owner's press)
+        if (typeof welcomeChoose911 === 'function' && !(typeof welcomeSent911 === 'function' && welcomeSent911(saved))) setTimeout(() => welcomeChoose911(saved.id), 0);
+      }
       render();
     }
   });
@@ -9476,8 +9685,10 @@ function valueNowOf(c) {
   const lv = liveOf(c), man = latestValuationOf(c);
   // v9.8: live closing prices count only when the holdings are the whole portfolio
   const part = partialOf(c, lv.complete ? lv.holdingsValue : Calc.clientAum(Object.assign({}, c, { id: c.id }), S.holdings, fx(), []));
-  const v = Calc.valueNow({ live: lv, manual: man ? { value: man.value, date: man.date } : null, fallback: aumOf(c), partial: !!part });
-  return Object.assign(v, { live: lv, partial: part });
+  // v9.11: when the live value is not used, the latest valuation rolls forward by the trades and prices since it
+  const rv = lv.complete && !part ? null : (part && part.rolled) || rolledOf(c);
+  const v = Calc.valueNow({ live: lv, manual: man ? { value: man.value, date: man.date } : null, fallback: aumOf(c), partial: !!part, rolled: rv });
+  return Object.assign(v, { live: lv, partial: part, rolled: v.mode === 'rolled' ? rv : null });
 }
 const aumNow = (c) => { const v = valueNowOf(c); return v.value > 0 ? v.value : aumOf(c); };
 // profit since start, on the value the screens show
@@ -9652,7 +9863,7 @@ function valueSeriesOf(c) {
   const sd = reportStartOf(c);
   if (Calc.num(c.initialInvestment) > 0 && /^\d{4}-\d{2}-\d{2}$/.test(sd) && (!pts.length || pts[0].date > sd)) pts.unshift({ date: sd, value: Calc.num(c.initialInvestment) });
   const vn = valueNowOf(c);
-  if (vn.mode === 'live') { const d = vn.date || todayStr(); const i = pts.findIndex((p) => p.date === d); if (i >= 0) pts[i] = { date: d, value: vn.value, kind: 'live' }; else if (!pts.length || pts[pts.length - 1].date < d) pts.push({ date: d, value: vn.value, kind: 'live' }); }
+  if (vn.mode === 'live' || vn.mode === 'rolled') { const d = vn.mode === 'rolled' ? todayStr() : vn.date || todayStr(); const i = pts.findIndex((p) => p.date === d); if (i >= 0) pts[i] = { date: d, value: vn.value, kind: vn.mode }; else if (!pts.length || pts[pts.length - 1].date < d) pts.push({ date: d, value: vn.value, kind: vn.mode }); }
   const by = {}; pts.forEach((p) => { by[p.date] = p; });
   return Object.keys(by).sort().map((k) => by[k]);
 }
@@ -9707,7 +9918,7 @@ function clientTileHtml(c) {
   return '<button type="button" class="ctile" data-act="open-client" data-id="' + esc(c.id) + '"><span class="ct-top"><span class="avatar' + (c.type === 'business' ? ' biz' : '') + '" aria-hidden="true">' + esc(initials(c.name)) + '</span><span class="ct-name">' + esc(c.name) + demoBadge(c) + '</span>' + healthDot(h) + '</span>' +
     '<span class="ct-val num" dir="ltr">' + (vn.value > 0 ? esc(Calc.fmtShekel(vn.value)) : '—') + '</span>' +
     '<span class="ct-row">' + (r.hasData ? chip(esc(signedShekel(r.profit)) + ' · ' + esc(Calc.fmtPct(r.pct)), toneOf(r.profit)) : chip('אין נתוני השקעה', 'muted')) + (lv.complete && lv.dayPct != null ? chip('היום ' + esc(signedPct(lv.dayPct)), toneOf(lv.dayPct)) : '') + '</span>' +
-    svgSpark(ser, { w: 160, h: 34 }) + '<span class="ct-sub">' + esc(vn.mode === 'live' ? 'לפי מחירי סגירה מ־' + fmtDot(vn.date) : vn.mode === 'manual' ? 'עדכון שווי ' + fmtDot(vn.date) : 'אין שווי עדכני') + '</span></button>';
+    svgSpark(ser, { w: 160, h: 34 }) + '<span class="ct-sub">' + esc(vn.mode === 'live' ? 'לפי מחירי סגירה מ־' + fmtDot(vn.date) : vn.mode === 'rolled' ? 'מתעדכן לפי העסקאות והמחירים' : vn.mode === 'manual' ? 'עדכון שווי ' + fmtDot(vn.date) : 'אין שווי עדכני') + '</span></button>';
 }
 function heroHtml(attnN) {
   const t = todayStr(), aum = totalAum(), dc = dayChangeAll(), mc = monthChangeAll(), ser = aumSeriesNow(180);
@@ -9750,7 +9961,7 @@ function clientHeroV7(c) {
     '<div class="cf-val"><div class="cc-k">שווי התיק</div><div class="cc-v num" dir="ltr">' + (vn.value > 0 ? esc(Calc.fmtShekel(vn.value)) : '—') + '</div><div class="cc-chips">' +
       (r.hasData ? chip('רווח ' + esc(signedShekel(r.profit)), toneOf(r.profit)) + chip('תשואה ' + esc(Calc.fmtPct(r.pct)), toneOf(r.profit)) : chip('חסרה השקעה ראשונית', 'muted')) +
       (lv.complete && lv.dayChange != null ? chip('היום ' + esc(signedShekel(lv.dayChange)), toneOf(lv.dayChange)) : '') + (lastM && lastM.ret != null ? chip(esc(Calc.monthName(lastM.ym)) + ' ' + esc(signedPct(lastM.ret)), toneOf(lastM.ret)) : '') + chip('ציות ' + cp.done + '/' + cp.total, cp.missing.length ? 'warn' : 'up') + '</div>' +
-      '<div class="cc-foot">' + esc(vn.mode === 'live' ? 'עודכן לפי מחירי סגירה מ־' + fmtDot(vn.date) : vn.mode === 'manual' ? 'לפי עדכון השווי מ־' + fmtDot(vn.date) + (lv.hasHoldings ? liveGapText(lv) : '') : 'אין שווי עדכני') + '</div>' +
+      '<div class="cc-foot">' + esc(vn.mode === 'live' ? 'עודכן לפי מחירי סגירה מ־' + fmtDot(vn.date) : vn.mode === 'rolled' ? 'מעדכון השווי מ־' + fmtDot(vn.from) + ', ועוד העסקאות והמחירים מאז' : vn.mode === 'manual' ? 'לפי עדכון השווי מ־' + fmtDot(vn.date) + (lv.hasHoldings ? liveGapText(lv) : '') : 'אין שווי עדכני') + '</div>' +
       (lv.complete ? '<button class="btn btn-sm" data-act="live-save" data-id="' + esc(c.id) + '">' + icon('check') + 'שמור כשווי</button>' : '') + '</div></section>';
 }
 function liveGapText(lv) {
@@ -10651,9 +10862,14 @@ function takeSnapshots() {
   S.clients.filter(isActive).forEach((c) => {
     const id = Calc.snapshotId(c.id, day);
     if (S.snapshots.some((s) => s.id === id)) return;
-    const lv = liveOf(c); if (!lv.complete || (lv.asOf && lv.asOf < day)) return;
-    const r = reportOf(c);
-    const snap = Calc.makeSnapshot({ clientId: c.id, day, value: lv.value, invested: r.invested > 0 ? r.invested : null, cash: lv.cash, holdingsValue: lv.holdingsValue, pricesAt: at, at: nowIso() });
+    const lv = liveOf(c), r = reportOf(c);
+    let snap = null;
+    if (lv.complete && !(lv.asOf && lv.asOf < day) && !partialOf(c, lv.holdingsValue)) snap = Calc.makeSnapshot({ clientId: c.id, day, value: lv.value, invested: r.invested > 0 ? r.invested : null, cash: lv.cash, holdingsValue: lv.holdingsValue, pricesAt: at, at: nowIso() });
+    else {
+      // v9.11: a value that rolls forward from a valuation by the trades and prices of that day gets its own daily point
+      const vn = valueNowOf(c), rv = vn.mode === 'rolled' ? vn.rolled : null;
+      if (rv && rv.asOf >= day && rv.rows.some((x) => x.qty > 0 && x.priceDate >= day)) { snap = Calc.makeSnapshot({ clientId: c.id, day, value: vn.value, invested: r.invested > 0 ? r.invested : null, cash: 0, holdingsValue: lv.holdingsValue, pricesAt: at, at: nowIso() }); if (snap) snap.basis = 'rolled'; }
+    }
     if (snap) { if (c.demo) snap.demo = true; saveItem('snapshots', snap); n++; }
   });
   return n;
@@ -10663,7 +10879,7 @@ const snapshotsOf = (cid) => S.snapshots.filter((s) => s.clientId === cid).sort(
 function pointsOf(c) {
   const by = {};
   snapshotsOf(c.id).forEach((s) => { if (Calc.num(s.value) > 0) by[s.date] = { date: s.date, value: Calc.num(s.value), kind: 'snapshot' }; });
-  valueSeriesOf(c).forEach((p) => { if (!by[p.date] || p.kind !== 'live') by[p.date] = p; });
+  valueSeriesOf(c).forEach((p) => { if (!by[p.date] || (p.kind !== 'live' && p.kind !== 'rolled')) by[p.date] = p; });
   return Object.keys(by).sort().map((k) => by[k]);
 }
 const signedFlowsOf = (cid) => flowsOf(cid).filter((f) => /^\d{4}-\d{2}-\d{2}$/.test(String(f.date))).map((f) => ({ date: f.date, amount: (f.type === 'withdrawal' ? -1 : 1) * Math.abs(Calc.num(f.amount)) }));
@@ -10712,19 +10928,23 @@ function markHandled8(cid, key) {
   saveItem('handled', doc);
   if (c) addNote(cid, 'system', 'טופל: ' + key);
 }
-function trade8Form(clientId) {
+// v9.11: pre: { side: 'buy' | 'sell', symbol } from the client screen's buttons (קנייה, מכירה, a holding's row)
+function trade8Form(clientId, pre0) {
   const c = clientById(clientId); if (!c) { toast('בחרו לקוח'); return; }
-  const body = '<fieldset><legend>סוג עסקה</legend><div class="seg"><label><input type="radio" name="side" value="buy" checked><span>קנייה</span></label><label><input type="radio" name="side" value="sell"><span>מכירה</span></label></div></fieldset><div class="form-grid">' +
-    fld('date', 'תאריך', inp('date', todayStr(), 'type="date" required'), { req: true }) + fld('symbol', 'סימול', inp('symbol', '', 'dir="ltr" autocomplete="off" maxlength="20" list="v8syms"') + '<datalist id="v8syms">' + holdingsOf(c.id).map((h) => '<option value="' + esc(h.symbol) + '">').join('') + '</datalist>', { req: true }) +
+  const pre = pre0 || {}, sell0 = pre.side === 'sell', sym0 = /^[A-Za-z0-9.^=\-]{1,20}$/.test(String(pre.symbol || '')) ? String(pre.symbol).toUpperCase() : '';
+  const h00 = sym0 ? holdingsOf(c.id).find((h) => String(h.symbol).toUpperCase() === sym0) : null;
+  const body = (h00 ? '<p class="small muted tr911-have">יש עכשיו בתיק: <b dir="ltr">' + esc(numFmt.format(Calc.num(h00.quantity))) + ' ' + esc(sym0) + '</b>' + (Calc.num(h00.avgCost) > 0 ? ' · עלות ממוצעת <bdi dir="ltr">' + esc(numFmt.format(Calc.num(h00.avgCost))) + '</bdi>' : '') + '</p>' : '') +
+    '<fieldset><legend>סוג עסקה</legend><div class="seg"><label><input type="radio" name="side" value="buy"' + (sell0 ? '' : ' checked') + '><span>קנייה</span></label><label><input type="radio" name="side" value="sell"' + (sell0 ? ' checked' : '') + '><span>מכירה</span></label></div></fieldset><div class="form-grid">' +
+    fld('date', 'תאריך', inp('date', todayStr(), 'type="date" required'), { req: true }) + fld('symbol', 'סימול', inp('symbol', sym0, 'dir="ltr" autocomplete="off" maxlength="20" list="v8syms"') + '<datalist id="v8syms">' + holdingsOf(c.id).map((h) => '<option value="' + esc(h.symbol) + '">').join('') + '</datalist>', { req: true }) +
     fld('qty', 'כמות', inp('qty', '', 'type="number" min="0" step="any" inputmode="decimal"'), { req: true }) + fld('price', 'מחיר ליחידה', inp('price', '', 'type="number" min="0" step="any" inputmode="decimal"'), { req: true }) +
-    fld('currency', 'מטבע', '<select class="select" id="f-currency" name="currency">' + optMap({ ILS: '₪ שקל', USD: '$ דולר', EUR: '€ אירו', ILA: 'אגורות' }, 'ILS') + '</select>') + fld('fee', 'עמלה (במטבע העסקה)', inp('fee', '', 'type="number" min="0" step="any" inputmode="decimal"')) +
+    fld('currency', 'מטבע', '<select class="select" id="f-currency" name="currency">' + optMap({ ILS: '₪ שקל', USD: '$ דולר', EUR: '€ אירו', ILA: 'אגורות' }, h00 && h00.priceCurrency ? String(h00.priceCurrency).toUpperCase() : 'ILS') + '</select>') + fld('fee', 'עמלה (במטבע העסקה)', inp('fee', '', 'type="number" min="0" step="any" inputmode="decimal"')) +
     fld('fxRate', 'שער המרה לשקל (לא חובה)', inp('fxRate', '', 'type="number" min="0" step="any" inputmode="decimal"'), { hint: 'בלי שער: השער מההגדרות' }) + fld('note', 'הערה', inp('note', '', 'maxlength="300"')) +
     '<div class="field full"><label class="switch"><input type="checkbox" name="hold" checked>לעדכן את האחזקה מיד (כמות ועלות ממוצעת)</label><label class="switch"><input type="checkbox" name="cash" checked>לעדכן את יתרת המזומן בתיק</label></div></div>' +
     '<p class="caption">זה רישום של עסקה שכבר בוצעה בחשבון של הלקוח. האפליקציה לא מבצעת עסקאות. אפשר לבטל את ההשפעה על האחזקה מכרטיס העסקאות.</p>';
   openModal({
     title: 'רישום עסקה · ' + c.name, body,
     onSubmit: (f) => {
-      const fd = new FormData(f), g = (k) => String(fd.get(k) || '').trim();
+      const fd = new FormData(f), g = (k) => String(fd.get(k) || '').trim(), v0 = aumNow(c);
       const date = g('date'), symbol = g('symbol').toUpperCase(), side = fd.get('side') === 'sell' ? 'sell' : 'buy';
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return 'צריך תאריך';
       if (!/^[A-Z0-9.^=\-]{1,20}$/.test(symbol)) return 'סימול לא תקין';
@@ -10748,7 +10968,9 @@ function trade8Form(clientId) {
       if (hNew) saveItem('holdings', hNew);
       if (cashD != null) saveItem('clients', Object.assign({}, c, { cash: Calc.r2(Calc.num(c.cash) + cashD) }));
       addNote(c.id, 'system', (side === 'buy' ? 'קנייה ' : 'מכירה ') + t.qty + ' ' + symbol + ' במחיר ' + t.price + ' ' + t.currency + (hNew ? ' · האחזקה עודכנה' : '') + (cashD != null ? ' · מזומן ' + Calc.signedText(cashD) : ''), date);
-      toast('העסקה נרשמה' + (hNew ? ' והאחזקה עודכנה' : '') + ' · לעדכן את הלקוח'); render();
+      // v9.11: the portfolio value follows the trade (Calc.rolledValue / live prices); say what it is now
+      const c1 = clientById(c.id), v1 = c1 ? aumNow(c1) : 0, dv = Calc.r2(v1 - v0);
+      toast('העסקה נרשמה' + (hNew ? ' והאחזקה עודכנה' : '') + (v1 > 0 ? ' · שווי התיק עכשיו ' + Calc.fmtShekel(v1) + (Math.abs(dv) >= 1 ? ' (' + Calc.signedText(dv) + ')' : '') : '')); render();
     }
   });
 }
@@ -11812,7 +12034,7 @@ const curClientId = () => (UI.route === 'client' && clientById(UI.arg) ? UI.arg 
 Object.assign(actions, {
   'v8-range': (el) => { UI.v8.range = el.dataset.v; render(); },
   'v8-price-paste': () => pricePasteDialog(),
-  'v8-trade': (el) => trade8Form(el.dataset.id || curClientId()),
+  'v8-trade': (el) => trade8Form(el.dataset.id || curClientId(), { side: el.dataset.side || '', symbol: el.dataset.sym || '' }),
   'v8-trade-undo': (el) => tradeUndo8(el.dataset.id),
   'v8-cash': (el) => cash8Form(el.dataset.id || curClientId(), el.dataset.v),
   'v8-handled': (el) => { markHandled8(el.dataset.id, el.dataset.key); toast('סומן כטופל'); render(); },
@@ -12467,6 +12689,8 @@ function waFields93(type, c, x0) {
   } else if (type === 'annual') {
     const ar = Calc.annualReview(c, t, S.reviews, leadDays9());
     if (ar.ok) { f['תאריך_הסכם'] = ar.anniversary; f['שנה'] = String(ar.cycle); }
+  } else if (type === 'welcome') {
+    const tr = Calc.trackOf(c.risk); if (tr) { f['מסלול'] = tr.key; f['תיאור_מסלול'] = tr.text; }
   } else if (type === 'meeting') {
     const ev = meetingEvent93(c, x.id), m = ev ? meetingByKey(ev.key) : null;
     if (ev) {
@@ -12948,7 +13172,7 @@ function h97Head(attnN) {
   return '<header class="hd97"><div class="hd97-t"><h1 tabindex="-1"><span class="hd97-sun" aria-hidden="true">' + icon('sun') + '</span>' + esc(greeting()) + ', ' + esc(S.settings.ownerName || 'עילאי') + '</h1>' +
     '<p class="lead">' + esc(dayName(t)) + ', ' + esc(fmtDot(t)) + ' · ' + (n ? (n === 1 ? 'דבר אחד מחכה לך היום' : n + ' דברים מחכים לך היום') : 'אין משהו דחוף היום') + '</p></div>' +
     '<div class="hd97-a">' + h97RangeSel() + '<button class="btn btn-gold" data-act="run-all">' + icon('bolt') + 'הרץ הכול</button></div>' +
-    '<div class="hd97-q btn-row"><button class="btn btn-sm" data-act="intake-new">' + icon('users') + 'קליטת לקוח</button><button class="btn btn-sm" data-act="su-open">' + icon('send') + 'עדכון ללקוח</button><button class="btn btn-sm" data-act="new-meeting">' + icon('calendar') + 'פגישה</button><button class="btn btn-sm" data-act="new-task">' + icon('tasks') + 'משימה</button><button class="btn btn-sm" data-nav="fastupdate">' + icon('refresh') + 'עדכון שווי מהיר</button></div>' +
+    '<div class="hd97-q btn-row"><button class="btn btn-sm" data-act="intake-new">' + icon('users') + 'לקוח חדש</button><button class="btn btn-sm" data-act="su-open">' + icon('send') + 'עדכון ללקוח</button><button class="btn btn-sm" data-act="new-meeting">' + icon('calendar') + 'פגישה</button><button class="btn btn-sm" data-act="new-task">' + icon('tasks') + 'משימה</button><button class="btn btn-sm" data-nav="fastupdate">' + icon('refresh') + 'עדכון שווי מהיר</button></div>' +
     '<div class="task-chips" data-live-chips>' + taskChipsHtml() + '</div></header>';
 }
 const viewDashboard96b = VIEWS.dashboard;
@@ -12958,8 +13182,16 @@ function viewDashboard97() {
   old = h97Cut(old, '<section class="k8-row" aria-label="מדדי הבית">');
   old = h97Cut(old, '<section class="band" aria-label="תמונת מצב">');
   const attn = attentionItems().length;
-  return '<div class="v97">' + h97Head(attn) + h97Kpis() + '<div class="g97-a">' + h97Chart() + h97Today() + '</div>' +
-    '<div class="g97-b">' + h97Activity() + h97Top() + '</div></div>' + old;
+  // v9.11: on a phone (CSS .hm911, under 760px) the home shows what needs you today, the attention list and the numbers;
+  // everything else stays in the page behind "עוד בדף הבית" (desktop shows all of it as before)
+  const open = !!(UI.hm911 && UI.hm911.open), att = typeof h911Take === 'function' ? h911Take(old, '<section class="card cc-attn">') : ['', old];
+  // v9.11: a large chart of progress and profit right under the greeting, on a phone too (h911Hero, v911s.js)
+  const hero = typeof h911Hero === 'function' ? h911Hero() : h97Chart();
+  return '<div class="hm911' + (open ? ' open' : '') + '"><div class="v97">' + h97Head(attn) + hero + h97Kpis() + '<div class="g97-a g911-a">' + h97Today() + '</div>' +
+    (att[0] ? '<div class="hm911-attn">' + att[0] + '</div>' : '') +
+    '<div class="hm911-rest"><div class="g97-b">' + h97Activity() + h97Top() + '</div></div></div>' +
+    '<button type="button" class="btn btn-ghost hm911-tg" data-act="hm911" aria-expanded="' + open + '">' + icon(open ? 'close' : 'plus') + (open ? 'פחות בדף הבית' : 'עוד בדף הבית: גרף, פעילות, משימות ולוחות זמנים') + '</button>' +
+    '<div class="hm911-rest">' + att[1] + '</div></div>';
 }
 
 /* ---------------- clients ---------------- */
@@ -13029,8 +13261,9 @@ function c97Side(rows) {
 function viewClients97() {
   const rows = c97Rows(), groups = Calc.CLIENT_GROUPS.map((g) => [g[0], g[1] + ' ' + rows.filter((x) => Calc.inGroup(x.group, g[0])).length]);
   const types = [['all', 'כל הסוגים'], ['private', 'פרטיים'], ['business', 'עסקיים']];
-  return '<div class="v97">' + pageHead('לקוחות', 'מי הלקוחות שלך, כמה שווים התיקים ומי צריך עדכון', h97RangeSel() + '<button class="btn btn-gold" data-act="intake-new">' + icon('users') + 'קליטת לקוח חדש</button><button class="btn" data-act="new-client">' + icon('plus') + 'לקוח חדש</button><button class="btn btn-ghost" data-act="export-xlsx">' + icon('sheet') + 'ייצוא לאקסל</button>') +
-    c97Kpis(rows) +
+  return '<div class="v97 cls911">' + pageHead('לקוחות', 'מי הלקוחות שלך, כמה שווים התיקים ומי צריך עדכון', h97RangeSel() + '<button class="btn btn-gold" data-act="intake-new">' + icon('plus') + 'לקוח חדש</button><button class="btn btn-ghost" data-act="export-xlsx">' + icon('sheet') + 'ייצוא לאקסל</button>') +
+    // v9.11: one button for a new client (the 5-step intake; the one-page form is offered inside it); on a phone the list comes first
+    '<div class="cls911-k">' + c97Kpis(rows) + '</div>' +
     '<div class="c97-grid"><section class="card g97 c97-main" aria-label="כל הלקוחות"><div class="tb97">' +
       '<div class="field srch97"><label class="sr-only" for="clientSearch">חיפוש לקוח</label>' + icon('search') + '<input class="input" id="clientSearch" type="search" placeholder="חיפוש לפי שם, מייל, טלפון, עיר…" value="' + esc(UI.clientSearch) + '" autocomplete="off"></div>' +
       h97Seg('c97-group', UI.c97.group, groups, 'קבוצת לקוחות') +
@@ -13090,11 +13323,11 @@ function c98MenuBody(c) {
   const it = (g, act, label, ico, data, sub) => '<button type="button" class="wh98-i" data-close data-g="' + g + '" data-act="' + act + '"' + Object.keys(data || {}).map((k) => ' data-' + k + '="' + esc(data[k]) + '"').join('') + '><span class="m98-ico" aria-hidden="true">' + icon(ico) + '</span><span class="m98-t"><b>' + esc(label) + '</b>' + (sub ? '<span>' + esc(sub) + '</span>' : '') + '</span></button>';
   const go = (g, route, label, ico, sub) => it(g, 'v8-go', label, ico, { v: route, id: c.id }, sub);
   const items = [
-    it(0, 'v8-trade', 'רישום עסקה', 'trend', { id: c.id }, 'קנייה או מכירה, מעדכן אחזקה ומזומן'), it(0, 'v8-cash', 'הפקדה או משיכה', 'wallet', { id: c.id, v: 'deposit' }, 'כסף שנכנס או יצא מהתיק'), it(0, 'new-holding', 'אחזקה חדשה', 'plus', { id: c.id }), it(0, 'new-flow', 'תנועה', 'flow', { id: c.id }, 'רישום ידני של הפקדה או משיכה'), it(0, 'new-valuation', 'עדכון שווי', 'refresh', { id: c.id }, 'השווי של כל התיק בתאריך')]
+    it(0, 'v8-trade', 'קנייה', 'plus', { id: c.id, side: 'buy' }, 'נייר, כמות ומחיר. התיק מתעדכן לבד'), it(0, 'v8-trade', 'מכירה', 'trend', { id: c.id, side: 'sell' }, 'הרווח או ההפסד נכנס לשווי התיק'), it(0, 'v8-cash', 'הפקדה או משיכה', 'wallet', { id: c.id, v: 'deposit' }, 'כסף שנכנס או יצא מהתיק'), it(0, 'new-holding', 'אחזקה חדשה', 'plus', { id: c.id }), it(0, 'new-flow', 'תנועה', 'flow', { id: c.id }, 'רישום ידני של הפקדה או משיכה'), it(0, 'new-valuation', 'עדכון שווי', 'refresh', { id: c.id }, 'השווי של כל התיק בתאריך')]
     .concat(lv.complete ? [it(0, 'live-save', 'שמירת השווי לפי המחירים', 'check', { id: c.id })] : [])
     .concat([go(0, 'portfolio', 'פוזיציות', 'trend'), go(0, 'perf', 'ביצועים', 'report', 'TWR, MWR ומדד השוואה'), go(0, 'rebalance', 'איזון', 'finance'), go(0, 'goals', 'יעדים', 'sparkle'), go(0, 'tax', 'מס', 'finance'),
       it(1, 'su-open', 'עדכון סטטוס', 'send', { id: c.id }, 'נוסח לאישור לפני שליחה'), it(1, 'wa93', 'דוח חודשי בוואטסאפ', 'chat', { type: 'monthly', id: c.id }), it(1, 'report-send', 'שליחת דוח במייל', 'mail', { id: c.id }, 'עריכה ואישור לפני השליחה'), it(1, 'report-draft', 'טיוטת דוח ב־Gmail', 'mail', { id: c.id }), it(1, 'wa-report', 'טיוטת דוח בוואטסאפ', 'chat', { id: c.id }), it(1, 'card-dialog', 'כרטיסי דוח', 'image', { id: c.id }, 'חודשי, הפקדה, מצב תיק, המלצה'), it(1, 'report-png', 'כרטיס דוח כתמונה', 'download', { id: c.id }), it(1, 'report-copy', 'העתקת טקסט הדוח', 'copy', { id: c.id }), it(1, 'q-dialog', 'דוח רבעוני', 'report', { id: c.id }), go(1, 'reports8', 'דוח תקופתי', 'send'), it(1, 'op-new', 'חוות דעת', 'memo', { id: c.id }),
-      it(2, 'wa93', 'וואטסאפ', 'chat', { type: 'client', id: c.id }, 'הודעה מוכנה, נפתחת ב־wa.me'), it(2, 'wa-client', 'שיחת הוואטסאפ של הלקוח', 'chat', { id: c.id }), it(2, 'email-client', 'מייל מתבנית', 'mail', { id: c.id }), it(2, 'mail-compose', 'מייל חדש', 'send', { client: c.id }), it(2, 'tpl-send', 'הודעה מתבנית', 'chat', { client: c.id }), it(2, 'wa-draft', 'טיוטת וואטסאפ', 'chat', { client: c.id }), it(2, 'note', 'תיעוד קשר', 'edit', { id: c.id }),
+      it(2, 'v911-welcome', 'הודעת ברוכים הבאים', 'sparkle', { id: c.id }, c.welcomeAt ? 'נשלחה ' + fmtStamp(c.welcomeAt) : 'איך עובדים, המסלולים והמלצות. וואטסאפ או מייל'), it(2, 'wa93', 'וואטסאפ', 'chat', { type: 'client', id: c.id }, 'הודעה מוכנה, נפתחת ב־wa.me'), it(2, 'wa-client', 'שיחת הוואטסאפ של הלקוח', 'chat', { id: c.id }), it(2, 'email-client', 'מייל מתבנית', 'mail', { id: c.id }), it(2, 'mail-compose', 'מייל חדש', 'send', { client: c.id }), it(2, 'tpl-send', 'הודעה מתבנית', 'chat', { client: c.id }), it(2, 'wa-draft', 'טיוטת וואטסאפ', 'chat', { client: c.id }), it(2, 'note', 'תיעוד קשר', 'edit', { id: c.id }),
       it(3, 'invite', 'הזמנה לפגישה', 'calendar', { id: c.id }, 'זימון נשלח רק אחרי "שלח זימון"'), it(3, 'meet-new', 'פגישה', 'meet', { id: c.id }), it(3, 'new-task', 'משימה', 'tasks', { client: c.id }),
       it(4, 'edit-client', 'עריכת פרטים', 'edit', { id: c.id }), it(4, 'doc-new', 'מסמך', 'doc', { id: c.id }), it(4, 'new-decision', 'החלטה ביומן', 'memo', { id: c.id }), go(4, 'billing', 'דמי ניהול', 'fees'), go(4, 'agreements', 'הסכמים', 'doc')])
     .concat(c.portalEnabled && c.portalApprovedAt ? [it(4, 'v8-portal-view', 'תצוגת פורטל', 'external', { id: c.id }), it(4, 'v8-portal-off', 'ביטול פורטל', 'close', { id: c.id })] : [it(4, 'v8-portal-on', 'אישור פורטל ללקוח', 'shield', { id: c.id })])
@@ -13109,6 +13342,7 @@ function c98Paint(w) {
   if (!w || !w.getBoundingClientRect) return;
   const r = w.getBoundingClientRect(), mid = r.top + r.height / 2; let best = null, bd = 1e9;
   w.querySelectorAll('.wh98-i').forEach((el) => {
+    if (el.hidden) return;
     const b = el.getBoundingClientRect(), d = (b.top + b.height / 2 - mid) / (r.height / 2), a = Math.max(-1, Math.min(1, d));
     el.style.transform = 'perspective(600px) rotateX(' + (-a * 52).toFixed(1) + 'deg) scale(' + (1 - Math.abs(a) * 0.14).toFixed(3) + ')';
     el.style.opacity = String((1 - Math.abs(a) * 0.72).toFixed(2));
@@ -13120,9 +13354,10 @@ function c98Paint(w) {
   if (best) { best.classList.add('on'); const root = w.closest('.modal, .mw98'); if (root) root.querySelectorAll('.wh98-j').forEach((j) => j.setAttribute('aria-pressed', String(j.dataset.g === best.dataset.g))); }
 }
 const c98Center = (w, el) => { if (w && el) w.scrollTo({ top: el.offsetTop - (w.clientHeight - el.offsetHeight) / 2, behavior: 'smooth' }); };
-function c98Menu(id) {
+function c98Menu(id, full) {
   const c = clientById(id); if (!c) return;
-  openModal({ title: 'פעולות · ' + c.name, body: c98MenuBody(c), hideSubmit: true, cancelLabel: 'סגירה' });
+  // v9.11: the wheel opens on the common actions; "עוד פעולות" opens the full list (every action is still there)
+  openModal({ title: (full ? 'כל הפעולות · ' : 'פעולות · ') + c.name, body: !full && typeof c911MenuBody === 'function' ? c911MenuBody(c) : c98MenuBody(c), hideSubmit: true, cancelLabel: 'סגירה' });
   const all = $$('.modal-back'), back = all[all.length - 1];
   if (!back || !back.classList) return;
   back.classList.add('whl98');
@@ -13147,24 +13382,36 @@ document.addEventListener('keydown', (e) => {
 
 /* ---- the value card: the big number, the change in the range, the chart ---- */
 function c98Value(c) {
-  const vn = valueNowOf(c), r = reportNow(c), t = todayStr(), key = Calc.CLIENT_RANGES.some((x) => x[0] === UI.c98.range) ? UI.c98.range : '365';
-  const all = valueSeriesOf(c), pts = Calc.rangePoints(all, t, key), d = Calc.seriesDelta(pts), pk = Calc.seriesPeak(pts);
+  const vn = valueNowOf(c), r = reportNow(c), t = todayStr();
+  // v9.11: the chart also takes the end-of-day snapshots (live or rolled value), so it moves day by day and not only at valuations
+  const all = typeof pointsOf === 'function' ? pointsOf(c) : valueSeriesOf(c);
+  // until the owner picks a range, a young portfolio opens on a range that fits its history (a month, 3 months, else a year)
+  const age = all.length ? Calc.daysDiff(all[0].date, t) : 0, auto = age <= 35 ? '30' : age <= 95 ? '90' : '365';
+  const key = UI.c98.picked && Calc.CLIENT_RANGES.some((x) => x[0] === UI.c98.range) ? UI.c98.range : auto;
+  // v9.11: the chart shows the value or the profit (value − what was invested by that day)
+  const pmode = UI.c98.mode === 'profit' ? 'profit' : 'value';
+  const pts = pmode === 'profit' && typeof profitPts911 === 'function' ? (() => { const pp = profitPts911(c), from = key === 'all' ? '' : addDays(t, -(+key)); const inR = pp.filter((p) => !from || p.date >= from), bef = pp.filter((p) => from && p.date < from); return bef.length ? [{ date: from, value: bef[bef.length - 1].value }].concat(inR) : inR; })() : Calc.rangePoints(all, t, key), d = pmode === 'profit' ? (pts.length > 1 ? { change: Calc.r2(pts[pts.length - 1].value - pts[0].value), pct: 0 } : null) : Calc.seriesDelta(pts), pk = Calc.seriesPeak(pts);
   const from = pts.length ? pts[0].date : '', marks = flowMarkersOf(c).filter((m) => !from || m.date >= from);
-  const mode = vn.mode === 'live' ? 'לפי מחירי סגירה מ־' + fmtDot(vn.date) : vn.mode === 'manual' ? 'לפי עדכון השווי מ־' + fmtDot(vn.date) : vn.mode === 'stored' ? 'לפי השווי שבכרטיס' : 'אין שווי';
+  const mode = vn.mode === 'live' ? 'לפי מחירי סגירה מ־' + fmtDot(vn.date) : vn.mode === 'rolled' ? 'מתעדכן לבד לפי העסקאות והמחירים' : vn.mode === 'manual' ? 'לפי עדכון השווי מ־' + fmtDot(vn.date) : vn.mode === 'stored' ? 'לפי השווי שבכרטיס' : 'אין שווי';
   return '<section class="card g97 val98" aria-label="שווי התיק"><div class="val98-top"><div><div class="val98-k">שווי התיק <span class="small muted">· ' + esc(mode) + '</span></div>' +
     '<div class="val98-v num" dir="ltr">' + (vn.value > 0 ? esc(Calc.fmtShekel(vn.value)) : '<span class="pend98 lg" dir="rtl">אין עדיין שווי</span>') + '</div>' +
-    '<div class="val98-ch">' + (d ? h97Delta(d.pct) + '<bdi dir="ltr" class="num ' + (d.change < 0 ? 'neg' : 'pos') + '">' + esc(signedShekel(d.change)) + '</bdi><span class="small muted">' + esc(fmtDot(from)) + ' – ' + esc(fmtDot(pts[pts.length - 1].date)) + ', כולל הפקדות</span>' : '<span class="small muted">צריך לפחות שני ערכי שווי בטווח כדי להראות שינוי</span>') + '</div></div>' +
-    '<div class="val98-r">' + h97Seg('c98-range', key, Calc.CLIENT_RANGES, 'טווח הגרף') + (vn.live && vn.live.complete && !vn.partial ? c98Btn('live-save', 'שמור כשווי', 'check', { id: c.id }, 'btn-sm btn-ghost') : '') + '</div></div>' +
+    '<div class="val98-ch">' + (d ? (pmode === 'profit' ? '' : h97Delta(d.pct)) + '<bdi dir="ltr" class="num ' + (d.change < 0 ? 'neg' : 'pos') + '">' + esc(signedShekel(d.change)) + '</bdi><span class="small muted">' + (pmode === 'profit' ? 'שינוי ברווח · ' : '') + esc(fmtDot(from)) + ' – ' + esc(fmtDot(pts[pts.length - 1].date)) + (pmode === 'profit' ? '' : ', כולל הפקדות') + '</span>' : '<span class="small muted">צריך לפחות שני ערכי שווי בטווח כדי להראות שינוי</span>') + '</div></div>' +
+    (r.hasData ? '<div class="pr911"><span class="small muted">רווח מאז ההתחלה</span><bdi dir="ltr" class="num ' + (r.profit < 0 ? 'neg' : 'pos') + '">' + esc(signedShekel(r.profit)) + '</bdi><span class="vchip ' + toneOf(r.profit) + '"><bdi dir="ltr">' + esc(Calc.fmtPct(r.pct)) + '</bdi></span></div>' : '') +
+    '<div class="val98-r">' + h97Seg('c98-mode', pmode, [['value', 'שווי'], ['profit', 'רווח']], 'מה מוצג בגרף') + h97Seg('c98-range', key, Calc.CLIENT_RANGES, 'טווח הגרף') + (vn.live && vn.live.complete && !vn.partial ? c98Btn('live-save', 'שמור כשווי', 'check', { id: c.id }, 'btn-sm btn-ghost') : '') + '</div></div>' +
     (pk ? '<div class="pk97"><span class="vchip">' + icon('sparkle') + 'שיא בטווח: <bdi dir="ltr" class="num">' + esc(Calc.fmtShekel(pk.value)) + '</bdi> · ' + esc(fmtDot(pk.date)) + '</span></div>' : '') +
-    svgArea(pts, { markers: marks, label: 'שווי התיק של ' + c.name, empty: 'עוד אין היסטוריית שווי. עדכון שווי ראשון יתחיל את הגרף.' }) +
+    svgArea(pts, Object.assign({ markers: pmode === 'profit' ? [] : marks, label: (pmode === 'profit' ? 'הרווח בתיק של ' : 'שווי התיק של ') + c.name, empty: 'עוד אין היסטוריית שווי. עדכון שווי ראשון יתחיל את הגרף.' }, typeof chartSize911 === 'function' ? chartSize911() : {})) + (typeof c911Roll === 'function' ? c911Roll(c, vn) : '') +
     (r.hasData ? '<div class="val98-foot"><span><span class="small muted">הושקעו</span> <b class="num" dir="ltr">' + esc(Calc.fmtShekel(r.invested)) + '</b></span><span aria-hidden="true">←</span><span><span class="small muted">היום</span> <b class="num" dir="ltr">' + esc(Calc.fmtShekel(r.value)) + '</b></span>' +
-      '<span class="vchip ' + toneOf(r.profit) + '"><bdi dir="ltr">' + esc(signedShekel(r.profit)) + ' · ' + esc(Calc.fmtPct(r.pct)) + '</bdi> מאז ההתחלה</span><span class="small muted">נקודות זהב = הפקדות · אדומות = משיכות</span></div>' : '<p class="caption">כדי לראות רווח מאז ההתחלה: להזין השקעה ראשונית בפרטי הלקוח.</p>') + '</section>';
+      '<span class="small muted">נקודות זהב = הפקדות · אדומות = משיכות</span></div>' : '<p class="caption">כדי לראות רווח מאז ההתחלה: להזין השקעה ראשונית בפרטי הלקוח.</p>') + '</section>';
 }
 function c98Partial(c, vn) {
   const p = vn.partial; if (!p) return '';
   const why = p.reason === 'cash' ? 'יתרת המזומן בתיק שלילית (' + signedShekel(Calc.num(c.cash)) + '): העסקאות שולמו מכסף שלא נרשם באפליקציה.' : 'שווי האחזקות הרשומות נמוך בהרבה מעדכון השווי האחרון.';
-  return '<div class="note note-warn part98" role="status"><div><b>רק חלק מהתיק רשום כאחזקות.</b> ' + esc(why) + ' לכן השווי, הרווח והדוחות לפי עדכון השווי האחרון: <bdi dir="ltr">' + esc(Calc.fmtShekel(p.value)) + '</bdi> מ־' + esc(fmtDot(p.date)) +
-    ', ולא לפי האחזקות (<bdi dir="ltr">' + esc(Calc.fmtShekel(p.holdingsValue)) + '</bdi>). כשכל התיק רשום (אחזקות ומזומן), השווי יתעדכן לבד לפי המחירים.</div><div class="btn-row">' +
+  const base = Calc.num(p.manualValue) > 0 ? p.manualValue : p.value;
+  // v9.11: the valuation is no longer frozen: it rolls forward by the trades and prices recorded since
+  const roll = p.rolled ? ' לכן השווי מתחיל מעדכון השווי האחרון (<bdi dir="ltr">' + esc(Calc.fmtShekel(base)) + '</bdi> מ־' + esc(fmtDot(p.date)) + ') ומתעדכן לבד לפי העסקאות והמחירים שנרשמו מאז: עכשיו <bdi dir="ltr">' + esc(Calc.fmtShekel(p.value)) + '</bdi>.'
+    : ' לכן השווי, הרווח והדוחות לפי עדכון השווי האחרון: <bdi dir="ltr">' + esc(Calc.fmtShekel(p.value)) + '</bdi> מ־' + esc(fmtDot(p.date)) + ', ולא לפי האחזקות (<bdi dir="ltr">' + esc(Calc.fmtShekel(p.holdingsValue)) + '</bdi>). עסקה שתירשם מעכשיו תזיז את השווי לבד.';
+  if (p.rolled && p.reason !== 'cash') return '';
+  return '<div class="note note-warn part98" role="status"><div><b>רק חלק מהתיק רשום כאחזקות.</b> ' + esc(why) + roll + '</div><div class="btn-row">' +
     c98Btn('v8-cash', 'רישום מזומן בתיק', 'wallet', { id: c.id, v: 'deposit' }, 'btn-sm') + c98Btn('new-holding', 'אחזקה', 'plus', { id: c.id }, 'btn-sm') + c98Btn('new-valuation', 'עדכון שווי', 'refresh', { id: c.id }, 'btn-sm btn-ghost') + '</div></div>';
 }
 // v9.8.1: negative cash with nothing else wrong still needs the real cash recorded (the cause of the old −80%)
@@ -13187,28 +13434,34 @@ function c98Kpis(c) {
 /* ---- holdings with weight, and the ring of the split ---- */
 function c98Holdings(c) {
   const p = positionsOf(c), lv = liveOf(c), day = {}; (lv.rows || []).forEach((x) => { day[x.holdingId] = x.dayPct; });
-  const head = '<div class="card-head"><div><h2>אחזקות</h2><p>' + (p.rows.length ? p.rows.length + ' ניירות' + (p.cash ? ' ומזומן' : '') + ' · משקל לפי השווי' : 'עוד אין אחזקות בתיק') + '</p></div><div class="btn-row">' + c98Btn('v8-trade', 'עסקה', 'trend', { id: c.id }, 'btn-sm') + c98Btn('new-holding', 'אחזקה', 'plus', { id: c.id }, 'btn-sm btn-ghost') + taskBtn('prices', 'עדכון מחירים', 'btn-sm btn-ghost') + '</div></div>';
+  // v9.11: with a value that rolls forward from a valuation, a weight is the share of the whole portfolio, not of the entered part
+  const vn11 = valueNowOf(c), rec = p.rows.reduce((s, x) => s + (x.valueILS || 0), 0) + (p.cash || 0), wf = vn11.mode === 'rolled' && vn11.value > rec && rec > 0 ? rec / vn11.value : 1;
+  const head = '<div class="card-head"><div><h2>אחזקות</h2><p>' + (p.rows.length ? p.rows.length + ' ניירות' + (p.cash ? ' ומזומן' : '') + (wf < 1 ? ' · משקל מתוך כל שווי התיק' : ' · משקל לפי השווי') : 'עוד אין אחזקות בתיק') + '</p></div><div class="btn-row">' + c98Btn('v8-trade', 'קנייה', 'plus', { id: c.id, side: 'buy' }, 'btn-sm') + c98Btn('v8-trade', 'מכירה', 'trend', { id: c.id, side: 'sell' }, 'btn-sm btn-ghost') + c98Btn('new-holding', 'אחזקה', 'plus', { id: c.id }, 'btn-sm btn-ghost') + taskBtn('prices', 'עדכון מחירים', 'btn-sm btn-ghost') + '</div></div>';
   if (!p.rows.length) return '<section class="card g97 hd98">' + head + '<div class="empty-v7">' + icon('trend') + '<p>אחזקות עם סימול מתעדכנות במחירי סגירה פעם ביום. עסקה שנרשמת מעדכנת את האחזקה ואת המזומן.</p></div></section>';
   const rows = p.rows.map((x, i) => {
-    const w = x.weight, dp = day[x.holdingId];
+    const w = x.weight == null ? null : x.weight * wf, dp = day[x.holdingId];
     return '<tr><td class="t98-a"><span class="sym98 b' + (i % 4) + '" aria-hidden="true">' + c98Sym(x.symbol) + '</span><span class="t97-nm"><b dir="ltr">' + esc(x.symbol) + '</b><span class="t97-sub">' + esc(x.name || x.assetClass || '') + '</span></span></td>' +
       '<td class="n num">' + esc(numFmt.format(x.qty)) + '</td>' +
       '<td class="n">' + (x.price != null ? '<bdi dir="ltr" class="num">' + esc(numFmt.format(x.price)) + ' ' + esc(x.currency === 'ILS' ? '₪' : x.currency === 'USD' ? '$' : x.currency) + '</bdi>' + (x.manual ? '<span class="t97-sub">מחיר ידני</span>' : '') : '<span class="pend98" title="המחיר יתעדכן בעדכון המחירים הבא">' + icon('clock') + 'ממתין למחיר</span>') + '</td>' +
       '<td class="n hide-sm">' + (dp != null ? '<bdi dir="ltr" class="' + (dp < 0 ? 'neg' : 'pos') + '">' + esc(signedPct(dp)) + '</bdi>' : '') + '</td>' +
       '<td class="n num" dir="ltr">' + (x.valueILS != null ? esc(Calc.fmtShekel(x.valueILS)) : '') + '</td>' +
       '<td class="t98-w">' + (w != null ? '<span class="w98"><span class="bar97-track" aria-hidden="true"><i class="b' + (i % 4) + '" style="width:' + Math.max(2, Math.round(w * 100)) + '%"></i></span><bdi dir="ltr" class="num">' + (Math.round(w * 1000) / 10).toFixed(1) + '%</bdi></span>' : '') + '</td>' +
-      '<td class="n hide-sm">' + (x.plILS != null ? '<bdi dir="ltr" class="' + (x.plILS < 0 ? 'neg' : 'pos') + '">' + esc(signedShekel(x.plILS)) + '</bdi>' : '') + '</td></tr>';
-  }).join('') + (p.cash ? '<tr class="t98-cash"><td class="t98-a"><span class="sym98 cash" aria-hidden="true">₪</span><span class="t97-nm"><b>מזומן</b></span></td><td></td><td></td><td class="hide-sm"></td><td class="n num" dir="ltr">' + esc(Calc.fmtShekel(p.cash)) + '</td><td class="t98-w">' + (p.cashWeight != null ? '<span class="w98"><span class="bar97-track" aria-hidden="true"><i style="width:' + Math.max(2, Math.round(p.cashWeight * 100)) + '%"></i></span><bdi dir="ltr" class="num">' + (Math.round(p.cashWeight * 1000) / 10).toFixed(1) + '%</bdi></span>' : '') + '</td><td class="hide-sm"></td></tr>' : '');
-  return '<section class="card g97 hd98">' + head + '<div class="t97-wrap"><table class="t98"><caption class="sr-only">אחזקות</caption><thead><tr><th>נייר</th><th class="n">כמות</th><th class="n">מחיר</th><th class="n hide-sm">היום</th><th class="n">שווי</th><th>משקל</th><th class="n hide-sm">רווח על העלות</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      '<td class="n hide-sm">' + (x.plILS != null ? '<bdi dir="ltr" class="' + (x.plILS < 0 ? 'neg' : 'pos') + '">' + esc(signedShekel(x.plILS)) + '</bdi>' : '') + '</td>' +
+      '<td class="t98-m"><button type="button" class="icon-btn hm911" data-act="v911-hold" data-id="' + esc(x.holdingId) + '" aria-label="' + esc('קנייה, מכירה או תיקון של ' + x.symbol) + '">⋯</button></td></tr>';
+  }).join('') + (p.cash ? '<tr class="t98-cash"><td class="t98-a"><span class="sym98 cash" aria-hidden="true">₪</span><span class="t97-nm"><b>מזומן</b></span></td><td></td><td></td><td class="hide-sm"></td><td class="n num" dir="ltr">' + esc(Calc.fmtShekel(p.cash)) + '</td><td class="t98-w">' + (p.cashWeight != null ? '<span class="w98"><span class="bar97-track" aria-hidden="true"><i style="width:' + Math.max(2, Math.round(p.cashWeight * wf * 100)) + '%"></i></span><bdi dir="ltr" class="num">' + (Math.round(p.cashWeight * wf * 1000) / 10).toFixed(1) + '%</bdi></span>' : '') + '</td><td class="hide-sm"></td><td></td></tr>' : '');
+  return '<section class="card g97 hd98">' + head + '<div class="t97-wrap"><table class="t98"><caption class="sr-only">אחזקות</caption><thead><tr><th>נייר</th><th class="n">כמות</th><th class="n">מחיר</th><th class="n hide-sm">היום</th><th class="n">שווי</th><th>משקל</th><th class="n hide-sm">רווח על העלות</th><th><span class="sr-only">פעולות</span></th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
     (p.missing.length ? '<p class="caption">אין מחיר שוק ל־' + esc(p.missing.join(', ')) + ', ולכן הם לא נכנסים למשקל. "עדכון מחירים" מביא מחירי סגירה.</p>' : '') + '</section>';
 }
 function c98Split(c) {
   const p = positionsOf(c), parts = [];
   p.rows.forEach((x) => { const v = x.valueILS != null ? x.valueILS : x.costILS; if (v > 0) parts.push({ key: x.symbol, label: x.symbol, value: v }); });
   if (p.cash > 0) parts.push({ key: 'cash', label: 'מזומן', value: p.cash });
+  // v9.11: when the value rolls forward from a valuation, the part that is not entered as holdings is shown as such
+  const vn = valueNowOf(c), rest = vn.mode === 'rolled' ? Calc.r2(vn.value - parts.reduce((s, x) => s + x.value, 0)) : 0;
+  if (rest > 0.5) parts.push({ key: 'rest', label: 'שאר התיק (לא רשום כאחזקות)', value: rest });
   const tot = parts.reduce((s, x) => s + x.value, 0), top = parts.slice().sort((a, b) => b.value - a.value)[0];
   const priced = p.rows.every((x) => x.valueILS != null);
-  return '<section class="card g97 sp98" aria-label="פיזור"><div class="card-head"><div><h2>פיזור</h2><p>' + (priced ? 'לפי השווי' : 'לפי השווי, ולפי העלות לניירות בלי מחיר') + '</p></div></div>' +
+  return '<section class="card g97 sp98" aria-label="פיזור"><div class="card-head"><div><h2>פיזור</h2><p>' + (rest > 0.5 ? 'האחזקות הרשומות מתוך כל שווי התיק' : priced ? 'לפי השווי' : 'לפי השווי, ולפי העלות לניירות בלי מחיר') + '</p></div></div>' +
     svgDonut(parts, { center: top && tot > 0 ? Math.round(top.value / tot * 100) + '%' : '', sub: top ? top.label : '', label: 'פיזור התיק של ' + c.name, empty: 'אין אחזקות לפיזור' }) + '</section>';
 }
 
@@ -13229,7 +13482,8 @@ function c98Lower(c) {
 }
 function c98Overview(c) {
   const vn = valueNowOf(c);
-  return c98Partial(c, vn) + c98Cash(c, vn) + intakeBannerHtml(c) + '<div class="cl98-top">' + c98Value(c) + c98Split(c) + '</div>' + c98Kpis(c) + c98Holdings(c) + c98Lower(c);
+  const v911 = typeof c911Orders === 'function';
+  return '<div class="ov911">' + c98Partial(c, vn) + c98Cash(c, vn) + intakeBannerHtml(c) + (v911 ? c911Welcome(c) + c911Quick(c) : '') + '<div class="cl98-top">' + c98Value(c) + c98Split(c) + '</div>' + c98Holdings(c) + (v911 ? c911Orders(c) : '') + c98Kpis(c) + c98Lower(c) + '</div>';
 }
 const viewClient97b = VIEWS.client;
 function viewClient98() {
@@ -13245,7 +13499,9 @@ function viewClient98() {
 if (!PortalMode.on) Object.assign(VIEWS, { client: viewClient98 });
 Object.assign(actions, {
   'c98-menu': (el) => c98Menu(el.dataset.id || UI.arg),
-  'c98-range': (el) => { UI.c98.range = Calc.CLIENT_RANGES.some((x) => x[0] === el.dataset.v) ? el.dataset.v : '365'; render(); }
+  'c98-menu-all': (el) => c98Menu(el.dataset.id || UI.arg, true),
+  'c98-mode': (el) => { UI.c98.mode = el.dataset.v === 'profit' ? 'profit' : 'value'; render(); },
+  'c98-range': (el) => { UI.c98.range = Calc.CLIENT_RANGES.some((x) => x[0] === el.dataset.v) ? el.dataset.v : '365'; UI.c98.picked = true; render(); }
 });
 Object.assign(window.ioApp, { v98: { viewClient98, c98Menu, c98MenuBody, partialOf, oldView: () => viewClient97b() } });
 
@@ -13455,5 +13711,249 @@ function lead910Status(id, v) {
 }
 document.addEventListener('change', (e) => { const el = e.target; if (el && el.dataset && el.dataset.on === 'v910Status') lead910Status(el.dataset.id, el.value); });
 if (window.ioApp) window.ioApp.leads910 = { status: lead910Status, open: lead910Open, menuBody: (id) => lead910MenuBody(lead910(id)) };
+
+/* ================= v9.11: a welcome message for a new client, and a client screen that follows the trades =================
+   1. "ברוכים הבאים": a ready text (WhatsApp through wa.me, or an e-mail through the v5 confirm screen) with how the work runs,
+      the three tracks, the client's own track and what IO recommends from the start. Built and sent exactly like the monthly
+      update: the owner sees the full text, can edit it, and only his own press sends it. Nothing goes out by itself.
+   2. The value no longer freezes at the last valuation when only part of the portfolio is entered as holdings: it rolls
+      forward by every trade and price since (Calc.rolledValue in calc_v9.js). Closing a trade with a 10% gain moves the value
+      by that gain; an open position moves with its price, up and down, each time the prices refresh.
+   3. On the client screen: what moved the value since the last valuation, buy and sell buttons, an orders card with every
+      buy and sell (quantity, price, total, the result), and a small menu on each holding (buy more, sell, fix the quantity). */
+
+/* ---- 2. what moved the value since the last valuation (under the chart, only when the value rolls forward) ---- */
+function c911Roll(c, vn) {
+  const r = vn && vn.rolled; if (!r) return '';
+  const part = (label, v, cls) => (Math.abs(Calc.num(v)) >= 0.5 ? '<span class="rl911-i' + (cls ? ' ' + cls : '') + '"><span class="small muted">' + esc(label) + '</span> <bdi dir="ltr" class="num ' + (v < 0 ? 'neg' : 'pos') + '">' + esc(signedShekel(v)) + '</bdi></span>' : '');
+  const items = part('עסקאות שנסגרו', r.realized) + part('פוזיציות פתוחות', r.unrealized) + part('הפקדות ומשיכות', r.flows) + part('דיבידנדים', r.dividends) + part('עמלות', -r.fees);
+  const notes = [];
+  if (r.estimated.length) notes.push('ל־' + r.estimated.join(', ') + ' אין מחיר מיום עדכון השווי, אז נלקח המחיר הראשון שאחריו (הערכה).');
+  if (r.missing.length) notes.push('אין מחיר ל־' + r.missing.join(', ') + ', ולכן הם עוד לא מזיזים את השווי.');
+  if (r.stale.length) notes.push('המחיר של ' + r.stale.map((x) => x.symbol).join(', ') + ' ישן (מ־' + fmtDot(r.stale[0].date) + ').');
+  // v9.11: one short line under the chart; the breakdown and the save button open on a tap, so the holdings stay close to the chart
+  return '<details class="rl911" role="note"' + (UI.rl911open ? ' open' : '') + '><summary class="rl911-h">' + icon('refresh') + '<span>מעדכון השווי מ־' + esc(fmtDot(r.anchorDate)) + ' (<bdi dir="ltr" class="num">' + esc(Calc.fmtShekel(r.anchorValue)) + '</bdi>) השווי זז לבד: <bdi dir="ltr" class="num ' + (r.value - r.anchorValue < 0 ? 'neg' : 'pos') + '">' + esc(signedShekel(Calc.r2(r.value - r.anchorValue))) + '</bdi></span><span class="rl911-more small">פירוט</span></summary>' +
+    (items ? '<div class="rl911-row">' + items + '</div>' : '') + (notes.length ? '<p class="caption">' + esc(notes.join(' ')) + '</p>' : '') +
+    '<div class="btn-row"><button type="button" class="btn btn-sm btn-ghost" data-act="v911-anchor" data-id="' + esc(c.id) + '">' + icon('check') + 'שמירה כעדכון שווי</button><span class="small muted">כדאי אחרי דוח מהבנק או מבית ההשקעות, כדי להתחיל משם</span></div></details>';
+}
+// the rolled value becomes a valuation (the owner presses it; the next trades roll from here)
+function anchor911(cid) {
+  const c = clientById(cid); if (!c) return null;
+  const vn = valueNowOf(c); if (vn.mode !== 'rolled' || !(vn.value > 0)) { toast('אין שווי מתעדכן לשמור'); return null; }
+  const v = { id: newId(), clientId: c.id, date: todayStr(), value: vn.value, deposit: 0, flowId: '', note: 'שווי מתעדכן: עדכון השווי מ־' + fmtDot(vn.rolled.anchorDate) + ' ועוד העסקאות והמחירים מאז', source: 'rolled', createdAt: nowIso() };
+  if (c.demo) v.demo = true;
+  saveItem('valuations', v);
+  addNote(c.id, 'system', 'נשמר שווי ' + Calc.fmtShekel(vn.value) + ' (שווי מתעדכן לפי העסקאות והמחירים)');
+  toast('נשמר כעדכון שווי'); render();
+  return v;
+}
+
+/* ---- 3. buy and sell orders on the client screen ---- */
+const ord911 = (c) => Calc.orderRows({ trades: tradesOf(c.id), prices: S.prices, holdings: holdingsOf(c.id), fx: fx() });
+const cur911 = (k) => (k === 'ILS' ? '₪' : k === 'USD' ? '$' : k === 'EUR' ? '€' : k === 'ILA' ? 'אג׳' : k);
+function c911Orders(c) {
+  const rows = ord911(c), shown = rows.slice(0, 8);
+  const head = '<div class="card-head"><div><h2>קניות ומכירות</h2><p>' + (rows.length ? rows.length + ' עסקאות רשומות · כל עסקה מעדכנת את האחזקה ואת שווי התיק' : 'כל קנייה או מכירה שנרשמת מעדכנת את האחזקה ואת שווי התיק לבד') + '</p></div><div class="btn-row">' +
+    c98Btn('v8-trade', 'קנייה', 'plus', { id: c.id, side: 'buy' }, 'btn-sm btn-gold') + c98Btn('v8-trade', 'מכירה', 'trend', { id: c.id, side: 'sell' }, 'btn-sm') + '</div></div>';
+  if (!rows.length) return '<section class="card g97 or911">' + head + '<div class="empty-v7">' + icon('trend') + '<p>עוד אין עסקאות. "קנייה" רושמת נייר, כמות ומחיר, והתיק מתעדכן לפי המחיר מכאן והלאה.</p></div></section>';
+  const li = shown.map((r) => {
+    const res = r.result == null ? '' : '<span class="or911-r ' + (r.result < 0 ? 'neg' : 'pos') + '"><bdi dir="ltr" class="num">' + esc(signedShekel(r.result)) + '</bdi>' + (r.resultPct != null ? '<bdi dir="ltr" class="small">' + esc(signedPct(r.resultPct)) + '</bdi>' : '') + '<span class="small muted">' + (r.resultKind === 'realized' ? 'רווח שמומש' : r.resultKind === 'open-part' ? 'מאז הקנייה, על מה שנשאר' : 'מאז הקנייה') + '</span></span>';
+    return '<li class="or911-i' + (r.undone ? ' undone' : '') + '"><span class="or911-s ' + r.side + '">' + (r.side === 'sell' ? 'מכירה' : 'קנייה') + '</span>' +
+      '<span class="or911-m"><b><bdi dir="ltr">' + esc(r.symbol) + '</bdi></b> <span class="num" dir="ltr">' + esc(numFmt.format(r.qty)) + ' × ' + esc(numFmt.format(r.price)) + ' ' + esc(cur911(r.currency)) + '</span>' +
+      '<span class="small muted">' + esc(fmtDot(r.date)) + (r.totalILS != null ? ' · סה״כ <bdi dir="ltr">' + esc(Calc.fmtShekel(r.totalILS)) + '</bdi>' : '') + (r.undone ? ' · בוטלה' : '') + '</span></span>' + res + '</li>';
+  }).join('');
+  return '<section class="card g97 or911">' + head + '<ul class="or911-l">' + li + '</ul>' + (rows.length > shown.length ? '<button class="btn btn-sm btn-ghost" data-act="client-tab" data-v="trades">כל ' + rows.length + ' העסקאות</button>' : '') + '</section>';
+}
+// a holding's small menu: buy more, sell, fix the quantity or the price
+function hold911(id) {
+  const h = S.holdings.find((x) => x.id === id); if (!h) return;
+  const c = clientById(h.clientId); if (!c) return;
+  const b = (act, label, ico, data, sub) => '<button type="button" class="m98-row" data-close data-act="' + act + '"' + Object.keys(data).map((k) => ' data-' + k + '="' + esc(data[k]) + '"').join('') + '><span class="m98-ico" aria-hidden="true">' + icon(ico) + '</span><span class="m98-t"><b>' + esc(label) + '</b><span>' + esc(sub) + '</span></span></button>';
+  openModal({ title: h.symbol + ' · ' + c.name, small: true, hideSubmit: true, cancelLabel: 'סגירה',
+    body: '<p class="small muted">יש עכשיו: <b dir="ltr">' + esc(numFmt.format(Calc.num(h.quantity))) + '</b>' + (Calc.num(h.avgCost) > 0 ? ' · עלות ממוצעת <bdi dir="ltr">' + esc(numFmt.format(Calc.num(h.avgCost))) + '</bdi>' : '') + '</p><div class="m98-list">' +
+      b('v8-trade', 'קנייה נוספת', 'plus', { id: c.id, side: 'buy', sym: h.symbol }, 'כמות ומחיר, הממוצע מתעדכן') + b('v8-trade', 'מכירה', 'trend', { id: c.id, side: 'sell', sym: h.symbol }, 'חלק או הכול, הרווח נכנס לשווי') +
+      b('edit-holding', 'תיקון כמות או מחיר', 'edit', { id: h.id }, 'בלי עסקה: רק לתקן את מה שרשום') + '</div>' });
+}
+
+/* ---- 1. the welcome message ---- */
+const welcomeSent911 = (c) => !!(c && (c.welcomeAt || (typeof waHist93 === 'function' && waHist93(c.id).some((e) => e.type === 'welcome'))));
+function welcomeText911(c) { return Calc.waFill(Calc.waTemplateFor('welcome', waTpls93()), waFields93('welcome', c, {})); }
+function welcomeMark911(c, via) {
+  const cur = clientById(c.id); if (!cur) return;
+  saveItem('clients', Object.assign({}, cur, { welcomeAt: nowIso(), welcomeVia: via }));
+}
+WA93_AFTER.welcome = (c) => welcomeMark911(c, 'wa.me');
+function welcomeMail911(cid) {
+  const c = clientById(cid); if (!c) { toast('הלקוח לא נמצא'); return; }
+  const w = welcomeText911(c);
+  composeDialog({ title: 'ברוכים הבאים · ' + c.name, to: c.email ? [c.email] : [], subject: 'ברוכים הבאים ל־IO Capital', body: w.text, clientId: c.id,
+    warn: w.missing.length ? 'חסר בכרטיס: ' + w.missing.join(', ') + '. משלימים בטקסט (או מוחקים את השורה) לפני השליחה.' : '',
+    lead: 'זה אותו נוסח כמו בוואטסאפ. אפשר לערוך, והמייל יוצא רק אחרי "שליחה" ואישור.', onSent: () => welcomeMark911(c, 'email') });
+}
+function welcomeChoose911(cid) {
+  const c = clientById(cid); if (!c) return;
+  const sent = c.welcomeAt ? '<p class="small muted">כבר נשלחה ב־' + esc(fmtStamp(c.welcomeAt)) + (c.welcomeVia === 'email' ? ' במייל' : ' בוואטסאפ') + '. אפשר לשלוח שוב.</p>' : '';
+  openModal({ title: 'הודעת ברוכים הבאים · ' + c.name, small: true, hideSubmit: true, cancelLabel: 'סגירה',
+    body: sent + '<p>הסבר על איך העבודה מתנהלת, המסלולים, המסלול של ' + esc(firstNameOf(c) || c.name) + (c.risk ? ' (' + esc(c.risk) + ')' : '') + ' ומה אנחנו ממליצים מההתחלה. רואים את כל הטקסט ויכולים לערוך לפני השליחה.</p>' +
+      (c.risk ? '' : '<p class="note note-warn small">אין מסלול (פרופיל סיכון) בכרטיס. כדאי להשלים לפני השליחה.</p>') +
+      '<div class="m98-list"><button type="button" class="m98-row" data-close data-act="wa93" data-type="welcome" data-id="' + esc(c.id) + '"><span class="m98-ico" aria-hidden="true">' + icon('chat') + '</span><span class="m98-t"><b>בוואטסאפ</b><span>נפתח ב־wa.me, נשלח רק כשלוחצים "שלח" בוואטסאפ</span></span></button>' +
+      '<button type="button" class="m98-row" data-close data-act="v911-welcome-mail" data-id="' + esc(c.id) + '"><span class="m98-ico" aria-hidden="true">' + icon('mail') + '</span><span class="m98-t"><b>במייל</b><span>עריכה ואישור לפני השליחה</span></span></button>' +
+      (c.risk ? '' : '<button type="button" class="m98-row" data-close data-act="edit-client" data-id="' + esc(c.id) + '"><span class="m98-ico" aria-hidden="true">' + icon('edit') + '</span><span class="m98-t"><b>השלמת המסלול בכרטיס</b><span>שמרני, מאוזן או צמיחה</span></span></button>') + '</div>' });
+}
+// the card on the overview of a new client who has not had the welcome yet
+function c911Welcome(c) {
+  if (!c || c.welcomeHiddenAt || welcomeSent911(c) || !Calc.isNewClient(c, todayStr()) || /לא רלוונטי/.test(String(c.status || ''))) return '';
+  return '<section class="card g97 wl911" aria-label="לקוח חדש"><div class="wl911-b"><span class="wl911-ico" aria-hidden="true">' + icon('sparkle') + '</span><div><b>הצטרפות חדשה: ' + esc(c.name) + '</b><p class="small muted">הודעת ברוכים הבאים: איך זה יתנהל, המסלולים, המסלול שנבחר ומה אנחנו ממליצים. כמו העדכון החודשי, יוצאת רק אחרי שרואים את הטקסט ומאשרים.</p></div></div>' +
+    '<div class="btn-row"><button class="btn btn-sm btn-gold" data-act="wa93" data-type="welcome" data-id="' + esc(c.id) + '">' + icon('chat') + 'בוואטסאפ</button><button class="btn btn-sm" data-act="v911-welcome-mail" data-id="' + esc(c.id) + '">' + icon('mail') + 'במייל</button><button class="btn btn-sm btn-ghost" data-act="v911-welcome-hide" data-id="' + esc(c.id) + '">לא עכשיו</button></div></section>';
+}
+
+/* ---- 4. (usability pass) the four things done most often on a client, one tap each, above the value ---- */
+function c911Quick(c) {
+  const b = (act, label, ico, data, cls) => '<button type="button" class="btn btn-sm' + (cls ? ' ' + cls : '') + '" data-act="' + act + '"' + Object.keys(data).map((k) => ' data-' + k + '="' + esc(data[k]) + '"').join('') + '>' + icon(ico) + esc(label) + '</button>';
+  return '<div class="qa911" role="group" aria-label="פעולות נפוצות">' + b('v8-trade', 'קנייה', 'plus', { id: c.id, side: 'buy' }, 'btn-gold') + b('v8-trade', 'מכירה', 'trend', { id: c.id, side: 'sell' }) +
+    b('wa93', 'עדכון חודשי', 'report', { type: 'monthly', id: c.id }) + b('wa93', 'וואטסאפ', 'chat', { type: 'client', id: c.id }) + '</div>';
+}
+// the "+" button off a client screen used to open a trade, a deposit or a valuation for the first client in the list without
+// saying so; now it asks which client first (on a client screen it stays one tap, for that client)
+function pickFor911(kind) {
+  const list = S.clients.filter(isActive).slice().sort((a, b) => String(a.name).localeCompare(String(b.name), 'he'));
+  const act = kind === 'trade' ? 'v8-trade' : kind === 'deposit' ? 'v8-cash' : 'new-valuation';
+  const label = kind === 'trade' ? 'עסקה' : kind === 'deposit' ? 'הפקדה' : 'עדכון שווי';
+  if (!list.length) { toast('אין לקוחות פעילים'); return; }
+  openModal({ title: label + ' · לאיזה לקוח?', small: true, hideSubmit: true, cancelLabel: 'ביטול',
+    body: '<div class="m98-list">' + list.map((c) => '<button type="button" class="m98-row" data-close data-act="' + act + '" data-id="' + esc(c.id) + '"' + (kind === 'deposit' ? ' data-v="deposit"' : '') + '><span class="avatar" aria-hidden="true">' + esc(initials(c.name)) + '</span><span class="m98-t"><b>' + esc(c.name) + '</b><span>' + esc(Calc.fmtShekel(aumNow(c))) + '</span></span></button>').join('') + '</div>' });
+}
+const fabDo911 = actions['v8-fab-do'];
+actions['v8-fab-do'] = (el) => {
+  const k = el && el.dataset ? el.dataset.v : '';
+  if ((k === 'trade' || k === 'deposit' || k === 'valuation') && !(UI.route === 'client' && clientById(UI.arg))) { fabToggle(false); pickFor911(k); return; }
+  return fabDo911(el);
+};
+
+Object.assign(actions, {
+  'v911-anchor': (el) => anchor911(el.dataset.id || UI.arg),
+  'v911-hold': (el) => hold911(el.dataset.id),
+  'v911-welcome': (el) => welcomeChoose911(el.dataset.id || UI.arg),
+  'v911-welcome-mail': (el) => welcomeMail911(el.dataset.id || UI.arg),
+  'v911-welcome-hide': (el) => { const c = clientById(el.dataset.id); if (!c) return; saveItem('clients', Object.assign({}, c, { welcomeHiddenAt: nowIso() })); toast('הוסתר. אפשר לשלוח מתפריט הפעולות ← קשר.'); render(); }
+});
+Object.assign(window.ioApp, { v911: { c911Quick, pickFor911, c911Roll, c911Orders, c911Welcome, welcomeText911, welcomeChoose911, welcomeMail911, anchor911, hold911, ord911 } });
+
+/* ================= v9.11 (usability pass on an iPhone): simpler to run, nothing removed =================
+   Every action and screen is still reachable; only what shows first changed.
+   - The client wheel opens on the 11 actions used most; "עוד פעולות" opens the full list of every action (c98Menu(id, true)).
+   - One floating button on a client screen: the "+" is hidden there, the client's own "פעולות" button holds all of it.
+   - Home on a phone: what needs you today, the attention list and the numbers; the rest behind "עוד בדף הבית" (v97.js).
+   - Settings: each group folds; tap its title to open. "פתיחת הכול" opens every group. A link to a group opens it.
+   - Clients: one "לקוח חדש" (the 5-step intake, which offers the one-page form and ends with the welcome message). */
+
+// one <section> (with any sections inside it) taken out of an HTML string -> [section, the rest]; ['', h] when not found
+function h911Take(h, marker) {
+  const a = h.indexOf(marker);
+  if (a < 0) return ['', h];
+  let i = a + marker.length, depth = 1;
+  while (depth > 0) {
+    const o = h.indexOf('<section', i), c = h.indexOf('</section>', i);
+    if (c < 0) return ['', h];
+    if (o >= 0 && o < c) { depth++; i = o + 8; } else { depth--; i = c + 10; }
+  }
+  return [h.slice(a, i), h.slice(0, a) + h.slice(i)];
+}
+
+/* ---- the wheel: the common actions first ---- */
+function c911MenuBody(c) {
+  const it = (act, label, ico, data, sub) => '<button type="button" class="wh98-i" data-close data-g="0" data-act="' + act + '"' + Object.keys(data || {}).map((k) => ' data-' + k + '="' + esc(data[k]) + '"').join('') + '><span class="m98-ico" aria-hidden="true">' + icon(ico) + '</span><span class="m98-t"><b>' + esc(label) + '</b>' + (sub ? '<span>' + esc(sub) + '</span>' : '') + '</span></button>';
+  const items = [
+    it('v8-trade', 'קנייה', 'plus', { id: c.id, side: 'buy' }, 'נייר, כמות ומחיר. התיק מתעדכן לבד'),
+    it('v8-trade', 'מכירה', 'trend', { id: c.id, side: 'sell' }, 'הרווח או ההפסד נכנס לשווי התיק'),
+    it('wa93', 'עדכון חודשי בוואטסאפ', 'report', { type: 'monthly', id: c.id }, 'הטקסט מוכן, יוצא רק אחרי שלוחצים'),
+    it('wa93', 'הודעה בוואטסאפ', 'chat', { type: 'client', id: c.id }, 'עדכון מצב התיק'),
+    it('v911-welcome', 'הודעת ברוכים הבאים', 'sparkle', { id: c.id }, c.welcomeAt ? 'נשלחה ' + fmtStamp(c.welcomeAt) : 'וואטסאפ או מייל'),
+    it('v8-cash', 'הפקדה או משיכה', 'wallet', { id: c.id, v: 'deposit' }, 'כסף שנכנס או יצא מהתיק'),
+    it('new-valuation', 'עדכון שווי', 'refresh', { id: c.id }, 'השווי של כל התיק, למשל מדוח הבנק'),
+    it('report-send', 'דוח במייל', 'mail', { id: c.id }, 'עריכה ואישור לפני השליחה'),
+    it('invite', 'הזמנה לפגישה', 'calendar', { id: c.id }, 'זימון נשלח רק אחרי "שלח זימון"'),
+    it('new-task', 'משימה', 'tasks', { client: c.id }),
+    it('edit-client', 'עריכת פרטים', 'edit', { id: c.id })];
+  return '<div class="wh98-w"><div class="wh98-band" aria-hidden="true"></div><div class="wh98" tabindex="0" aria-label="גלגל הפעולות הנפוצות. גוללים ולוחצים על פעולה">' + '<div class="wh98-pad" aria-hidden="true"></div>' + items.join('') + '<div class="wh98-pad" aria-hidden="true"></div></div></div>' +
+    '<div class="wh98-f"><button type="button" class="btn btn-gold wh98-go">' + icon('check') + 'פתיחת הפעולה שבמרכז</button>' +
+    '<button type="button" class="btn" data-close data-act="c98-menu-all" data-id="' + esc(c.id) + '">' + icon('settings') + 'עוד פעולות (כל ה־' + (c98MenuBody(c).split('class="wh98-i').length - 1) + ')</button>' +
+    '<label class="m98-st"><span class="small muted">סטטוס הלקוח</span><select class="select" data-on="quickStatus" data-id="' + esc(c.id) + '">' + optList(STATUSES, c.status) + '</select></label></div>';
+}
+
+/* ---- a large chart of progress and profit: on home (every client) and on each client ---- */
+const narrow911 = () => typeof window !== 'undefined' && +window.innerWidth > 0 && window.innerWidth < 760;
+const chartSize911 = () => (narrow911() ? { w: 400, h: 290 } : { w: 680, h: 280 });
+const startOf911 = (c) => (Calc.num(c.initialInvestment) > 0 ? { date: reportStartOf(c), value: Calc.num(c.initialInvestment) } : null);
+const profitPts911 = (c) => Calc.profitSeries(typeof pointsOf === 'function' ? pointsOf(c) : valueSeriesOf(c), flowsOf(c.id), startOf911(c));
+function h911Hero() {
+  const days = h97Days(), t = todayStr(), mode = UI.homeChart === 'money' ? 'money' : UI.homeChart === 'profit' ? 'profit' : 'value';
+  const act = S.clients.filter(isActive);
+  const val = act.reduce((s, c) => s + (aumNow(c) || 0), 0);
+  let prof = 0, inv = 0; act.forEach((c) => { const r = reportNow(c); if (r.hasData) { prof += r.profit; inv += r.invested; } });
+  const ser = mode === 'profit' ? Calc.sumSeries(act.map(profitPts911), t, days) : mode === 'value' ? Calc.sumSeries(act.map((c) => (typeof pointsOf === 'function' ? pointsOf(c) : valueSeriesOf(c))), t, days) : [];
+  const d = ser.length > 1 ? { change: Calc.r2(ser[ser.length - 1].value - ser[0].value) } : null, sz = chartSize911();
+  const big = '<div class="hr911-n"><div><span class="small muted">שווי כל התיקים</span><b class="num" dir="ltr">' + esc(Calc.fmtShekel(val)) + '</b></div>' +
+    '<div><span class="small muted">רווח מאז ההתחלה</span><b class="num ' + (prof < 0 ? 'neg' : 'pos') + '" dir="ltr">' + esc(signedShekel(Calc.r2(prof))) + '</b>' + (inv > 0 ? '<span class="vchip ' + toneOf(prof) + '"><bdi dir="ltr">' + esc(Calc.fmtPct(prof / inv * 100)) + '</bdi></span>' : '') + '</div></div>';
+  const head = '<div class="card-head"><div><h2>' + (mode === 'money' ? 'הכנסות והוצאות' : mode === 'profit' ? 'הרווח של כל התיקים' : 'התקדמות כל התיקים') + '</h2><p>' + (mode === 'money' ? '12 חודשים אחרונים · רישומים מאושרים בלבד' : h97Lbl(2) + (d ? ' · ' + (mode === 'profit' ? 'הרווח ' : 'השווי ') + (d.change < 0 ? 'ירד ' : 'עלה ') + Calc.fmtShekel(Math.abs(d.change)) : '') + ' · מתעדכן בכל עסקה ומחיר') + '</p></div>' +
+    h97Seg('h97-chart', mode, [['value', 'שווי'], ['profit', 'רווח'], ['money', 'כספים']], 'מה מוצג בגרף') + '</div>';
+  return '<section class="card g97 ch97 hr911" aria-label="גרף התקדמות">' + head + big +
+    (mode === 'money' ? moneyBarsHtml(12) : svgArea(ser, Object.assign({ label: (mode === 'profit' ? 'רווח כל התיקים ב־' : 'שווי כל התיקים ב־') + h97Lbl(0), empty: 'עוד אין היסטוריה. עדכון שווי ראשון יתחיל את הגרף.' }, sz))) + '</section>';
+}
+actions['h97-chart'] = (el) => { const v = el && el.dataset ? el.dataset.v : ''; UI.homeChart = v === 'money' || v === 'profit' ? v : 'value'; render(); };
+
+/* ---- settings: groups that fold ---- */
+UI.st911 = UI.st911 || { open: {}, all: false };
+const viewSettings911b = VIEWS.settings;
+function viewSettings911() {
+  let h = viewSettings911b(), n = 0, out = '', i = 0;
+  const mark = 'class="card settings-sec';
+  for (;;) {
+    const a = h.indexOf(mark, i); if (a < 0) { out += h.slice(i); break; }
+    const tag = h.slice(Math.max(0, h.lastIndexOf('<section', a)), h.indexOf('>', a)), want = UI.st911.want;
+    const k = 's' + (n++), open = UI.st911.all || !!UI.st911.open[k] || (!!want && tag.indexOf('id="' + want + '"') >= 0);
+    if (open && want && tag.indexOf('id="' + want + '"') >= 0) UI.st911.open[k] = true;
+    out += h.slice(i, a) + 'class="card settings-sec fold911' + (open ? ' open' : '') + '" data-s911="' + k;
+    i = a + mark.length;
+    // the first heading of the section becomes its button
+    const t = h.indexOf('<h2', i), next = h.indexOf(mark, i);
+    if (t >= 0 && (next < 0 || t < next)) { out += h.slice(i, t) + '<h2 role="button" tabindex="0" class="f911-h" aria-expanded="' + open + '"'; i = t + 3; }
+  }
+  const head = '<div class="f911-bar"><p class="small muted">כל קבוצה נפתחת בלחיצה על הכותרת שלה.</p><button type="button" class="btn btn-sm btn-ghost" data-act="st911-all">' + (UI.st911.all ? 'סגירת הכול' : 'פתיחת הכול') + '</button></div>';
+  const ph = out.indexOf('</header>');
+  return ph >= 0 ? out.slice(0, ph + 9) + head + out.slice(ph + 9) : head + out;
+}
+function st911Toggle(sec) {
+  if (!sec || !sec.dataset) return;
+  const k = sec.dataset.s911, on = !sec.classList.contains('open');
+  UI.st911.open[k] = on;
+  if (on) sec.classList.add('open'); else sec.classList.remove('open');
+  const h = sec.querySelector && sec.querySelector('.f911-h'); if (h && h.setAttribute) h.setAttribute('aria-expanded', String(on));
+}
+document.addEventListener('click', (e) => {
+  const h = e.target && e.target.closest && e.target.closest('.f911-h'); if (!h) return;
+  st911Toggle(h.closest('.fold911'));
+});
+document.addEventListener('keydown', (e) => {
+  const h = e.target && e.target.classList && e.target.classList.contains('f911-h') ? e.target : null;
+  if (h && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); st911Toggle(h.closest('.fold911')); }
+});
+
+/* ---- one floating button on a client screen ---- */
+const renderChrome911b = renderChrome;
+renderChrome = function () {
+  renderChrome911b();
+  const b = document.body; if (!b || !b.classList) return;
+  if (UI.route === 'client') b.classList.add('rt911-client'); else b.classList.remove('rt911-client');
+};
+
+// a link to one group (the licence counter, the business-only filter) opens that group
+['lic-open', 'biz-settings'].forEach((a) => { const f = actions[a]; if (typeof f === 'function') actions[a] = (el) => { UI.st911.want = a === 'lic-open' ? 'licence' : 'v96biz'; return f(el); }; });
+if (!PortalMode.on) Object.assign(VIEWS, { settings: viewSettings911 });
+Object.assign(actions, {
+  hm911: () => { UI.hm911 = { open: !(UI.hm911 && UI.hm911.open) }; render(); },
+  'st911-all': () => { UI.st911.all = !UI.st911.all; if (!UI.st911.all) UI.st911.open = {}; render(); }
+});
+Object.assign(window.ioApp, { v911s: { h911Hero, profitPts911, c911MenuBody, viewSettings911, h911Take, st911Toggle } });
 
 }

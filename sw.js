@@ -6,9 +6,9 @@
    back to the cached app only when the network fails, so the installed desktop window opens offline too): Google APIs, Supabase, alpha-engine, sign-in,
    fonts, the card renderer, and every data response. The data itself lives encrypted in IndexedDB.
    Push (Supabase mode, after the owner turned it on): the payload has counts only ({ t: "io", counts }), never names. */
-const VERSION = '9.10-a1709ecd5b';
+const VERSION = '9.11-b79f58f2f9';
 const CACHE = 'io-pwa-' + VERSION;
-const SHELL = ["./","./index.html","./config.js?v=a1709ecd5b","./shim.js?v=a1709ecd5b","./app.js?v=a1709ecd5b","./manifest.webmanifest","./icons/icon-180.png","./icons/icon-192.png","./icons/icon-512.png","./icons/icon-maskable-512.png","./icons/bg-aurora.jpg","./icons/bg-aurora-wide.jpg","./icons/bg-space.jpg","./pages.css?v=a1709ecd5b","./qshared.js?v=a1709ecd5b","./q/","./q/q.js?v=a1709ecd5b","./portal/","./portal/portal.js?v=a1709ecd5b","./privacy.html"];
+const SHELL = ["./","./index.html","./config.js?v=b79f58f2f9","./shim.js?v=b79f58f2f9","./app.js?v=b79f58f2f9","./manifest.webmanifest","./icons/icon-180.png","./icons/icon-192.png","./icons/icon-512.png","./icons/icon-maskable-512.png","./icons/bg-aurora.jpg","./icons/bg-aurora-wide.jpg","./icons/bg-space.jpg","./pages.css?v=b79f58f2f9","./qshared.js?v=b79f58f2f9","./q/","./q/q.js?v=b79f58f2f9","./portal/","./portal/portal.js?v=b79f58f2f9","./privacy.html"];
 const PAGES = ["./","./q/","./portal/","./privacy.html"]; // shell pages: './', './q/', './portal/', './privacy.html'
 const scopeUrl = (p) => new URL(p, self.registration ? self.registration.scope : self.location.href).href;
 
